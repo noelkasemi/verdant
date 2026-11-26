@@ -1,0 +1,1 @@
+(function(){var t='light',d=0,z='',r=document.documentElement;try{t=localStorage.getItem('verdant_theme')==='dark'?'dark':'light';d=localStorage.getItem('verdant_pink')==='1';z=localStorage.getItem('verdant_textsize')||''}catch(e){}r.setAttribute('data-base',t);r.setAttribute('data-theme',d?'pink':t);if(/^(xs|lg|xl|xxl)$/.test(z))r.setAttribute('data-text',z)})();

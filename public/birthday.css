@@ -1,0 +1,136 @@
+/* Verdant · 12 November · a present for Pink. Loaded by birthday.js only on that day (or with ?birthday). */
+
+.bday-defs{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ---------- the present ---------- */
+.bday-gift-wrap{position:fixed;right:24px;bottom:24px;z-index:25;width:96px;height:104px;pointer-events:none;animation:bdayArrive .9s cubic-bezier(.2,1.5,.4,1) both}
+.bday-gift-wrap[hidden]{display:none}
+.bday-gift{position:absolute;inset:0;margin:0;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;font:inherit;color:inherit;border-radius:24px}
+.bday-gift:focus-visible{outline:3px solid #ffd166;outline-offset:8px}
+.bday-aura{position:absolute;inset:-34px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,140,200,.55) 0,rgba(255,205,120,.28) 42%,transparent 70%);animation:bdayAura 2.8s ease-in-out infinite}
+.bday-sparks{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 4px rgba(255,214,130,.95))}
+.bday-sparks i{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);background:linear-gradient(135deg,#fff 10%,#ffe08a 55%,#ff9ccb);clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);transform:translate(var(--x),var(--y)) scale(0);animation:bdayTw var(--d) ease-in-out var(--dl) infinite}
+.bday-box{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;transform-origin:50% 92%;animation:bdayBob 2.8s ease-in-out infinite,bdayShake 3.6s ease-in-out infinite;filter:drop-shadow(0 10px 14px rgba(120,10,70,.28))}
+.bday-lidg{transform-box:fill-box;transform-origin:50% 100%;animation:bdayLid 3.6s ease-in-out infinite}
+.bday-bowg{transform-box:fill-box;transform-origin:50% 100%;animation:bdayBow 3.6s ease-in-out infinite}
+.bday-hint{position:absolute;right:calc(100% + 14px);top:20px;white-space:nowrap;pointer-events:none;background:#fff;color:#8a1f58;font:600 13px/1 'Pink','Poppins','Segoe UI',system-ui,sans-serif;padding:10px 15px;border-radius:999px;box-shadow:0 10px 26px rgba(214,36,127,.3),0 0 0 1px rgba(255,160,205,.55);opacity:0;transform:translateX(12px) scale(.9);transform-origin:100% 50%;animation:bdayHint 11s ease-in-out 2.2s infinite}
+.bday-hint::after{content:'';position:absolute;right:-5px;top:50%;width:10px;height:10px;margin-top:-5px;background:#fff;transform:rotate(45deg);border-radius:2px}
+[data-theme=dark] .bday-hint,[data-theme=dark] .bday-hint::after{background:#33203f;color:#ffd7ec}
+[data-theme=dark] .bday-hint{box-shadow:0 10px 26px rgba(0,0,0,.5),0 0 0 1px rgba(255,150,205,.4)}
+[data-theme=pink] .bday-hint{background:#fff;color:#c01870}
+.bday-gift-wrap.charging .bday-box,.bday-gift-wrap.charging .bday-lidg,.bday-gift-wrap.charging .bday-bowg{animation:none}
+.bday-gift-wrap.charging .bday-aura{animation:bdayAura .35s ease-in-out infinite;inset:-60px}
+.bday-gift-wrap.charging .bday-sparks i{animation-duration:.45s}
+.bday-gift-wrap.charging .bday-hint{display:none}
+
+@keyframes bdayArrive{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes bdayAura{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes bdayBob{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes bdayShake{0%,56%,100%{transform:none}
+  60%{transform:rotate(-10deg) scale(1.04)}64%{transform:rotate(9deg) scale(1.07)}68%{transform:rotate(-8deg) scale(1.05)}
+  72%{transform:rotate(6deg) scale(1.03)}76%{transform:rotate(-3.5deg)}80%{transform:rotate(2deg)}84%{transform:none}}
+@keyframes bdayLid{0%,58%,100%{transform:none}62%{transform:translateY(-7px) rotate(-5deg)}66%{transform:translateY(-3px) rotate(3deg)}70%{transform:translateY(-6px) rotate(-3deg)}76%{transform:none}}
+@keyframes bdayBow{0%,60%,100%{transform:none}66%{transform:scale(1.1,.92)}72%{transform:scale(.94,1.08)}78%{transform:none}}
+@keyframes bdayTw{0%,100%{transform:translate(var(--x),var(--y)) scale(0) rotate(0deg)}50%{transform:translate(var(--x),var(--y)) scale(1) rotate(90deg)}}
+@keyframes bdayHint{0%{opacity:0;transform:translateX(12px) scale(.9)}5%{opacity:1;transform:none}55%{opacity:1;transform:none}62%,100%{opacity:0;transform:translateX(12px) scale(.9)}}
+
+/* little particles that jump out of the box every time it shakes */
+.bday-dot{position:fixed;z-index:26;width:7px;height:7px;border-radius:50%;pointer-events:none;will-change:transform,opacity}
+
+/* ---------- the celebration ---------- */
+.bday-stage{position:fixed;inset:0;z-index:9100;overflow:hidden;pointer-events:none;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;font-family:'Pink','Poppins','Segoe UI',system-ui,sans-serif;color:#fff}
+.bday-stage.live{pointer-events:auto}
+.bday-sky{position:absolute;inset:0;opacity:0;transition:opacity 1.1s ease;
+  background:radial-gradient(70vmax 60vmax at 8% 0%,rgba(150,90,255,.30),transparent 70%),radial-gradient(70vmax 60vmax at 100% 100%,rgba(255,100,170,.30),transparent 70%),radial-gradient(120% 80% at 50% 118%,rgba(255,96,170,.34),transparent 58%),linear-gradient(180deg,rgba(7,5,30,.985),rgba(19,9,52,.96) 58%,rgba(52,14,70,.94))}
+.bday-stage[data-t=pink] .bday-sky{background:radial-gradient(70vmax 60vmax at 8% 0%,rgba(255,130,210,.32),transparent 70%),radial-gradient(70vmax 60vmax at 100% 100%,rgba(255,120,170,.3),transparent 70%),radial-gradient(120% 80% at 50% 118%,rgba(255,92,172,.46),transparent 58%),linear-gradient(180deg,rgba(38,5,48,.985),rgba(78,12,74,.96) 58%,rgba(136,26,96,.94))}
+.bday-stage[data-t=dark] .bday-sky{background:radial-gradient(70vmax 60vmax at 8% 0%,rgba(120,110,255,.28),transparent 70%),radial-gradient(70vmax 60vmax at 100% 100%,rgba(90,200,170,.22),transparent 70%),radial-gradient(120% 80% at 50% 118%,rgba(90,200,170,.2),transparent 58%),linear-gradient(180deg,rgba(4,6,20,.99),rgba(12,10,40,.965) 58%,rgba(38,14,62,.945))}
+.bday-stage.on .bday-sky{opacity:1}
+.bday-cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+
+/* the title */
+.bday-title{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:98vw;text-align:center;pointer-events:none;line-height:1}
+.bday-line{display:grid;justify-items:center}
+.bday-run{grid-area:1/1;display:inline-block;position:relative;white-space:nowrap;font-weight:700}
+.bday-l1{font-size:min(11vw,14.5vh)}
+.bday-l2{font-size:min(28vw,34vh);margin-top:.1em}
+.bday-w{display:inline-block;white-space:nowrap}
+.bday-c{display:inline-block;opacity:0;transform:translateY(.9em) scale(.2) rotate(var(--r,0deg));transform-origin:50% 80%}
+.bday-title.on .bday-c{animation:bdayIn 1s cubic-bezier(.17,1.5,.35,1) var(--dl) forwards}
+.bday-b{display:inline-block;padding:.04em .02em .16em;margin-bottom:-.16em;color:transparent;
+  background-image:linear-gradient(90deg,#fff1ad 0,#ffc94f 15%,#ff78b6 39%,#b887ff 63%,#69d6ff 84%,#fff1ad 100%);
+  background-size:var(--bw,1000px) 100%;background-repeat:repeat-x;background-position:calc(var(--bx,0px) * -1) 0;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-stroke:.012em rgba(86,12,84,.55);
+  animation:bdayFloat 3.4s ease-in-out var(--bd,0s) infinite,bdayShimmer 8s linear infinite}
+.bday-g{display:inline-block;color:transparent;opacity:0;text-shadow:0 0 .3em rgba(225,130,255,.8),0 0 .8em rgba(255,100,190,.55);transition:opacity 1.4s ease 1.2s}
+.bday-title.on .bday-g{opacity:.9}
+.bday-sub{margin-top:.5em;font-size:min(3.1vw,4.4vh);font-weight:500;letter-spacing:.34em;text-transform:uppercase;color:#ffe9f6;opacity:0;transform:translateY(14px);text-shadow:0 0 18px rgba(255,150,212,.8),0 2px 10px rgba(30,0,40,.6);transition:opacity 1.2s ease 2.7s,transform 1.2s cubic-bezier(.2,.9,.3,1) 2.7s}
+.bday-sub b{font-weight:700;color:#ffd36b;margin:0 .3em}
+.bday-title.on .bday-sub{opacity:1;transform:none}
+@keyframes bdayIn{0%{opacity:0;transform:translateY(.9em) scale(.2) rotate(var(--r,0deg))}35%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes bdayFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-.03em) rotate(1deg)}}
+@keyframes bdayShimmer{from{background-position:calc(var(--bx,0px) * -1) 0}to{background-position:calc(var(--bx,0px) * -1 + var(--bw,1000px)) 0}}
+
+/* crown on the D */
+.bday-crown{position:absolute;width:var(--cw,90px);left:0;top:0;pointer-events:none;opacity:0;transform:translate(var(--cx,0),var(--cy,0)) rotate(-16deg) scale(.2);transform-origin:50% 100%;filter:drop-shadow(0 0 12px rgba(255,214,120,.9))}
+.bday-title.on .bday-crown{animation:bdayCrown .9s cubic-bezier(.2,1.6,.4,1) 3.1s forwards}
+@keyframes bdayCrown{0%{opacity:0;transform:translate(var(--cx,0),calc(var(--cy,0) - 60px)) rotate(-40deg) scale(.2)}100%{opacity:1;transform:translate(var(--cx,0),var(--cy,0)) rotate(-16deg) scale(1)}}
+
+/* cake + wish */
+.bday-cakewrap{position:absolute;left:50%;bottom:max(8px,2vh);transform:translate(-50%,160%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;color:#fff;font:inherit;opacity:0;transition:transform 1s cubic-bezier(.2,1.3,.4,1) 3.4s,opacity .8s ease 3.4s;-webkit-tap-highlight-color:transparent}
+.bday-stage.on .bday-cakewrap{transform:translate(-50%,0);opacity:1}
+.bday-cakewrap:focus-visible{outline:3px solid #ffd166;outline-offset:6px;border-radius:14px}
+.bday-cap{font-size:12.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:#ffe9f6;text-shadow:0 0 14px rgba(255,150,212,.9);animation:bdayCap 2.4s ease-in-out infinite;white-space:nowrap}
+.bday-cake{width:min(170px,18vh);height:auto;overflow:visible;filter:drop-shadow(0 10px 18px rgba(20,0,40,.5))}
+.bday-flame{transform-box:fill-box;transform-origin:50% 100%;animation:bdayFlame .7s ease-in-out infinite alternate}
+.bday-flame.f2{animation-delay:-.25s;animation-duration:.6s}.bday-flame.f3{animation-delay:-.45s;animation-duration:.8s}
+.bday-halo{transform-box:fill-box;transform-origin:50% 50%;animation:bdayHalo 1.1s ease-in-out infinite alternate}
+.bday-cakewrap.out .bday-flame,.bday-cakewrap.out .bday-halo{animation:bdayOut .35s ease-in forwards}
+.bday-cakewrap.relit .bday-flame{animation:bdayLight .7s cubic-bezier(.2,1.6,.4,1) both,bdayFlame .7s ease-in-out .7s infinite alternate}
+.bday-cakewrap.relit .bday-halo{animation:bdayLight .7s ease-out both,bdayHalo 1.1s ease-in-out .7s infinite alternate}
+.bday-smoke{transform-box:fill-box;transform-origin:50% 100%;opacity:0}
+.bday-cakewrap.out .bday-smoke{animation:bdaySmoke 1.8s ease-out forwards}
+.bday-cakewrap.out .bday-smoke.s2{animation-delay:.12s}.bday-cakewrap.out .bday-smoke.s3{animation-delay:.24s}
+@keyframes bdayCap{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes bdayFlame{0%{transform:scale(1,1) skewX(-3deg)}100%{transform:scale(.88,1.14) skewX(4deg)}}
+@keyframes bdayHalo{0%{opacity:.45;transform:scale(.85)}100%{opacity:.9;transform:scale(1.1)}}
+@keyframes bdayOut{to{opacity:0;transform:scale(.1)}}
+@keyframes bdayLight{0%{opacity:0;transform:scale(.1)}100%{opacity:1;transform:scale(1)}}
+@keyframes bdaySmoke{0%{opacity:0;transform:translateY(0) scale(.4)}20%{opacity:.75}100%{opacity:0;transform:translateY(-34px) scale(1.5)}}
+
+/* controls */
+.bday-ctl{position:absolute;top:max(14px,2vh);right:max(14px,2vw);display:flex;gap:10px;z-index:5;opacity:0;transform:translateY(-10px);transition:opacity .8s ease 3s,transform .8s ease 3s}
+.bday-stage.on .bday-ctl{opacity:1;transform:none}
+.bday-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font:600 14px/1 'Pink','Poppins','Segoe UI',system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .2s,transform .2s,border-color .2s}
+.bday-btn:hover{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.5);transform:translateY(-1px)}
+.bday-btn:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
+.bday-btn.icon{padding:0;width:44px}
+.bday-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bday-btn .snd-off{display:none}
+.bday-btn.muted .snd-on{display:none}.bday-btn.muted .snd-off{display:block}
+
+/* pop effects */
+.bday-pop{position:absolute;pointer-events:none;will-change:transform,opacity}
+.bday-flash{width:80vmax;height:80vmax;margin:-40vmax 0 0 -40vmax;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,240,190,.92) 14%,rgba(255,150,205,.45) 36%,transparent 66%)}
+.bday-ring{width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:5px solid rgba(255,236,170,.95);box-shadow:0 0 28px rgba(255,200,120,.9),inset 0 0 22px rgba(255,200,120,.7)}
+.bday-ring.pink{border-color:rgba(255,150,210,.95);box-shadow:0 0 28px rgba(255,120,190,.9),inset 0 0 22px rgba(255,120,190,.7)}
+.bday-piece{display:block;width:100%;height:100%;overflow:visible}
+
+@media (max-aspect-ratio:4/5){
+  .bday-l1{font-size:min(19vw,10.5vh)}
+  .bday-l1 .bday-w{display:block}
+  .bday-l2{font-size:min(46vw,26vh);margin-top:.04em}
+  .bday-sub{font-size:min(3.7vw,2.6vh);letter-spacing:.2em;margin-top:.9em}
+  .bday-title{top:40%}
+}
+@media (max-width:700px){
+  .bday-gift-wrap{right:14px;bottom:14px}
+  .bday-hint{display:none}
+  .bday-cap{font-size:11px}
+  .bday-btn.txt span{display:none}.bday-btn.txt{padding:0;width:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  .bday-box,.bday-lidg,.bday-bowg{animation:none}
+  .bday-b{animation:none}
+}
+
+[data-theme=pink] .bday-box{filter:drop-shadow(0 8px 12px rgba(120,10,70,.3)) drop-shadow(0 0 2.5px #fff) drop-shadow(0 0 2px #fff)}

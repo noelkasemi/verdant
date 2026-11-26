@@ -1,0 +1,17 @@
+# local data and secrets: never commit these
+data/
+*.db
+*.db-journal
+.env
+*.pem
+*service-account*.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# editor and backup copies
+*.before-*
+.vscode/
+.idea/
