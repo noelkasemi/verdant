@@ -14,6 +14,7 @@ Verdant runs on one computer you own. It is a small web app (Python on the serve
 - **Product catalogue.** Load a product catalogue (or import a file or a pasted list) and build product lists to attach to messages.
 - **Counted links.** Links in a message can be replaced with short personal links so Verdant can count who opened them. If you connect a web-analytics property it also reads real visit numbers from there.
 - **Reports.** Overview, campaigns, messages, replies, link visits and spend, for any date range, with plain-language explanations next to every number. Export everything to Excel or PDF.
+- **Sending limit.** A meter shows how many of the provider's rolling 24-hour conversation slots are left, who holds them, who was blocked by the limit, and how well each campaign got through.
 - **Several sending numbers.** One installation can manage more than one business number. Each number has its own database, contacts and settings; the credentials are shared.
 - **Look and feel.** Light and dark themes, adjustable text size, a liquid-glass reports design, and a hidden **Pink Mode** (see [docs/PINK-MODE.md](docs/PINK-MODE.md)).
 
@@ -65,7 +66,8 @@ reports_export.py    Excel and PDF export (uses minipdf.py for PDF)
 ga4.py               Web-analytics link visits (signed service-account requests, pure Python)
 buttonclicks.py        The provider's own button-click statistics
 spend.py             Money spent on messages, per day and message type
-public/              Browser app: app.js, reports.js, pink.js, birthday.js, style.css, ...
+limit.py             Rolling 24-hour sending limit, blocked people, deliverability scores
+public/              Browser app: app.js, reports.js, limit.js, pink.js, birthday.js, style.css, ...
 tests/test_app.py    The test suite
 examples/            A sample product list for the import screen
 docs/                Features, architecture, new-PC checklist, Pink Mode

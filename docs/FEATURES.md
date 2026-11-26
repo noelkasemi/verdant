@@ -42,6 +42,9 @@ Overview, Campaigns, Messages, Replies, Links and Spend tabs, for any period, fi
 - **Export.** Excel (with charts) or PDF, as visuals or raw data.
 - **Help.** An (i) explanation next to every figure.
 
+## Sending limit
+A meter shows the slots left in the rolling 24 hours (one per person you started a conversation with using a template). The limit is read from the provider and can be set by hand. You can see who holds each slot, what scheduled campaigns are expected to get through, and a deliverability score per campaign. People blocked by the limit are collected so you can export them to Excel or make a list.
+
 ## Multiple sending numbers
 Add more numbers under Settings. Each has its own database file (`sender-<name>.db`), so contacts, lists, conversations and campaigns never mix. They share the access token and webhook secrets of the first number, and incoming webhook events are routed to the right number by phone number id.
 

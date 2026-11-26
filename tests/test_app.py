@@ -2066,3 +2066,75 @@ class ImportHistoryTests(ApiCase):
     def test_the_history_screens_are_wired_up(self):
         js=self.request('/app.js')[1].decode()
         for needle in ('importHistory','import-run?id','data-open-run','data-run-tab','run-csv','Import history','Needed attention'): self.assertIn(needle,js,needle)
+
+
+class SendingLimitTests(ApiCase):
+    """Meta's cap on new conversations per 24 hours: slots left, who holds them, who got blocked, and how well each campaign got through."""
+    PHONES=['+3556910000%02d'%i for i in range(8)]
+    def setUp(self):
+        super().setUp();self._graph=server.graph;self.calls=[]
+        def fake(path,payload=None):self.calls.append(path);return {'messaging_limit_tier':'TIER_250','quality_rating':'GREEN'}
+        server.graph=fake
+        t=lambda m:(datetime.now(timezone.utc)-timedelta(minutes=m)).isoformat()
+        with server.connect() as c:
+            for i,p in enumerate(self.PHONES):c.execute("INSERT INTO contacts(name,phone,tag,consent) VALUES(?,?,?,1)",('Person %d'%i,p,'Clients'))
+            c.execute("INSERT INTO campaigns(id,name,body,template,language,tag,repeat,status,created) VALUES(1,'Plates','Hi','plates','sq','Clients','once','completed',?)",(t(60),))
+            for i,p in enumerate(self.PHONES):
+                ok=i<5;c.execute("INSERT INTO deliveries(campaign,run,contact,phone,status,error,created) VALUES(1,'r',?,?,?,?,?)",(i+1,p,'delivered' if ok else 'failed','' if ok else '(#131048) Spam rate limit hit',t(60-i)))
+    def tearDown(self):server.graph=self._graph;super().tearDown()
+    def set_cap(self,n):server.settings_save({'limit_cap':str(n)})
+    def test_the_chip_counts_unique_people_and_turns_red_at_the_cap(self):
+        self.set_cap(5);r=self.get('/api/limit');self.assertEqual((r['cap'],r['used'],r['left'],r['level'],r['source']),(5,5,0,'red','manual'))
+        self.set_cap(6);r=self.get('/api/limit');self.assertEqual((r['left'],r['level']),(1,'amber'))
+        self.set_cap(50);r=self.get('/api/limit');self.assertEqual((r['left'],r['level']),(45,'green'))
+    def test_without_a_manual_number_the_cap_comes_from_meta(self):
+        r=self.get('/api/limit');self.assertEqual((r['cap'],r['source'],r['tier'],r['quality']),(250,'meta','TIER_250','GREEN'));self.assertIn('123?fields=messaging_limit_tier,quality_rating',self.calls[0])
+        self.get('/api/limit');self.assertEqual(len(self.calls),1)                  # cached for half an hour
+    def test_a_meta_failure_is_shown_but_does_not_break_the_chip(self):
+        def boom(*a,**k):raise ValueError('token expired')
+        server.graph=boom;r=self.get('/api/limit');self.assertEqual((r['cap'],r['source']),(250,'default'));self.assertIn('token expired',r['error'])
+    def test_the_detail_names_who_holds_each_slot_and_when_it_frees_up(self):
+        self.set_cap(5);d=self.get('/api/limit/detail');self.assertEqual(len(d['slots']),5)
+        s=d['slots'][0];self.assertEqual((s['name'],s['campaign_name']),('Person 0','Plates'));self.assertGreater(s['frees_at'],s['at']);self.assertTrue(d['next_free'])
+        self.assertEqual(d['blocked'],3)
+    def test_blocked_people_are_collected_with_their_campaign(self):
+        b=self.get('/api/blocked');self.assertEqual(b['total'],3);p=b['people'][0]
+        self.assertEqual(sorted(x['phone'] for x in b['people']),self.PHONES[5:]);self.assertEqual(p['campaigns'][0]['name'],'Plates');self.assertTrue(p['name'].startswith('Person'))
+    def test_someone_reached_by_a_later_campaign_is_no_longer_blocked(self):
+        with server.connect() as c:
+            c.execute("INSERT INTO campaigns(id,name,body,template,language,tag,repeat,status,created) VALUES(2,'Again','Hi','plates','sq','Clients','once','completed',?)",(datetime.now(timezone.utc).isoformat(),))
+            c.execute("INSERT INTO deliveries(campaign,run,contact,phone,status,error,created) VALUES(2,'r',6,?, 'delivered','',?)",(self.PHONES[5],datetime.now(timezone.utc).isoformat()))
+        b=self.get('/api/blocked');self.assertEqual((b['total'],b['reached_later']),(2,1))
+    def test_opted_out_people_never_show_up_in_the_blocked_list(self):
+        with server.connect() as c:c.execute("UPDATE contacts SET unsubscribed=1 WHERE phone=?",(self.PHONES[7],))
+        b=self.get('/api/blocked');self.assertEqual(b['total'],2);self.assertEqual(b['opted_out'],1)
+    def test_the_blocked_people_can_become_a_list(self):
+        ids=[p['contact_id'] for p in self.get('/api/blocked')['people']];code,r=self.post('/api/list/create',{'name':'Blocked 26 Nov','contact_ids':ids})
+        self.assertEqual((code,r['added']),(200,3))
+    def test_excel_export_has_the_people_and_can_be_limited_to_a_choice(self):
+        import openpyxl
+        ids=[p['contact_id'] for p in self.get('/api/blocked')['people']]
+        code,r=self.post('/api/blocked/xlsx',{'ids':ids[:2]});self.assertEqual(code,200);self.assertTrue(r['filename'].endswith('.xlsx'))
+        wb=openpyxl.load_workbook(io.BytesIO(base64.b64decode(r['data'])));rows=list(wb.active.iter_rows(values_only=True));self.assertEqual(len(rows),3);self.assertIn('Plates',' '.join(str(x) for x in rows[1]))
+        self.assertEqual(self.post('/api/blocked/xlsx',{'ids':[99999]})[0],400)
+    def test_the_limit_can_be_set_by_hand_and_cleared(self):
+        self.assertEqual(self.post('/api/limit/set',{'cap':'abc'})[0],400);self.assertEqual(self.post('/api/limit/set',{'cap':'0'})[0],400)
+        code,r=self.post('/api/limit/set',{'cap':'1000'});self.assertEqual((code,r['cap'],r['source']),(200,1000,'manual'))
+        code,r=self.post('/api/limit/set',{'cap':''});self.assertEqual((r['cap'],r['source']),(250,'meta'))
+    def test_state_carries_the_limit_and_a_score_per_campaign(self):
+        self.set_cap(5);st=self.get('/api/state');self.assertEqual(st['limit']['level'],'red');sc=st['scores']['1']
+        self.assertEqual((sc['mode'],sc['score'],sc['level'],sc['ok'],sc['attempted'],sc['failed']),('actual',62,'amber',5,8,{'limit':3}))
+        self.assertEqual(sc['blocked'],3)
+    def test_a_campaign_that_got_through_scores_green(self):
+        with server.connect() as c:c.execute("UPDATE deliveries SET status='delivered',error='' WHERE campaign=1")
+        sc=self.get('/api/state')['scores']['1'];self.assertEqual((sc['score'],sc['level']),(100,'green'));self.assertNotIn('blocked',sc)
+    def test_the_assets_are_wired_up(self):
+        code,html,_=self.request('/');self.assertLess(html.index(b'/app.js'),html.index(b'/limit.js'))
+        code,js,h=self.request('/limit.js');self.assertEqual(code,200);self.assertIn('javascript',h['Content-Type']);js=js.decode()
+        for name in ('function limitChip','function limitOpen','function blockedPage','function scoreCell','blocked/xlsx','list/create'):self.assertIn(name,js,name)
+        app=self.request('/app.js')[1].decode()
+        for hook in ('limitChip()','scoreCell(c.id)','<th class="col-score">Deliverability</th>','blocked:()=>','limitAction(a,ev)','data-nav="blocked"'):self.assertIn(hook,app,hook)
+        css=self.request('/style.css')[1].decode()
+        for sel in ('.lim-chip','.lim-face','.sc-tip','.lim-modal','.lim-track','.lim-x'):self.assertIn(sel,css,sel)
+        for f in ('function limOutside','lim-x','Next slot in'):self.assertIn(f,js,f)
+        self.assertLess(app.index("limitChip()"),app.index('<div class="top-right">'))   # the meter sits beside the breadcrumb, not in the right-hand group

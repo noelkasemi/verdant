@@ -11,6 +11,7 @@ import tpl
 import reports
 import reports_export
 import buttonclicks
+import limit
 import ga4
 import spend
 
@@ -983,6 +984,38 @@ def audience_contacts(c, tag):
     elif tag != 'All contacts': q += ' AND tag=?'; args.append(tag)
     return c.execute(q, args).fetchall()
 
+def limit_audience(c, tag):
+    """Phone numbers a campaign's audience would reach, for the sending-limit forecast."""
+    try: return [r['phone'] for r in audience_contacts(c, tag)]
+    except Exception: return []
+
+def limit_sync(force=False):
+    """Reads the number's messaging limit and quality rating from Meta (at most every 30 minutes, every 10 after a failure)."""
+    s = get_settings()
+    if s.get('verified') != 'yes' or not str(s.get('phone_id', '')).isdigit(): return
+    try: last = float(s.get('limit_synced_ts') or 0)
+    except ValueError: last = 0
+    if not force and time.time() - last < (600 if s.get('limit_error') else 1800): return
+    try:
+        r = graph(s['phone_id'] + '?fields=messaging_limit_tier,quality_rating')
+        settings_save({'limit_tier': str(r.get('messaging_limit_tier') or ''), 'limit_quality': str(r.get('quality_rating') or ''), 'limit_error': '', 'limit_synced_ts': str(time.time())})
+    except ValueError as e:
+        settings_save({'limit_error': str(e)[:200], 'limit_synced_ts': str(time.time())})
+
+def limit_state(detail=False, sync=True):
+    """Slots left in the rolling 24 hours for the current sending number. With detail: who holds each slot and what is scheduled."""
+    if sync: limit_sync()
+    s = get_settings(); cap, source = limit.resolve_cap(s); now = datetime.now(timezone.utc)
+    with connect() as c:
+        out = limit.summary(c, now, cap)
+        out.update({'source': source, 'tier': s.get('limit_tier', ''), 'quality': s.get('limit_quality', ''), 'error': s.get('limit_error', ''), 'verified': s.get('verified') == 'yes'})
+        out['blocked'] = limit.blocked(c)['total']
+        if detail:
+            out['slots'] = limit.slots(c, now)
+            fc, _ = limit.forecast(c, now, cap, limit_audience)
+            out['upcoming'] = sorted(fc.values(), key=lambda x: x['at'])
+    return out
+
 def message_text(m):
     """Readable text for any inbound message type."""
     t = m.get('type', 'message')
@@ -1634,12 +1667,18 @@ class Handler(BaseHTTPRequestHandler):
                 data['settings']['has_token']=bool(s.get('token')); data['settings']['has_ga4_key']=bool(s.get('ga4_key'))
                 with connect() as c: data['settings']['catalog_count']=c.execute('SELECT COUNT(*) FROM catalog_items').fetchone()[0]
                 data['settings']['has_webhook']=bool(s.get('app_secret') and s.get('verify_token'))
+                data['limit']=limit_state(sync=False)
+                with connect() as c: data['scores']=limit.scores(c,datetime.now(timezone.utc),limit.resolve_cap(s)[0],limit_audience)
                 return self.respond(data)
             if u.path=='/api/conversations':
                 # ?light=1 is the quick check other pages make for the unread badge: no list needed.
                 light=parse_qs(u.query).get('light',[''])[0]=='1'
                 return self.respond({'conversations':[] if light else conversations(),'unread':unread_count(),'senders':senders_overview()})
             if u.path=='/api/usage': return self.respond(usage())
+            if u.path=='/api/limit': return self.respond(limit_state())
+            if u.path=='/api/limit/detail': return self.respond(limit_state(detail=True))
+            if u.path=='/api/blocked':
+                with connect() as c: return self.respond(limit.blocked(c))
             if u.path=='/api/imports':
                 with connect() as c: return self.respond({'runs':imports_overview(c)})
             if u.path=='/api/import-run':
@@ -1665,7 +1704,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not pic: return self.respond({'error':'Not found'},404,cache='private, max-age=300')
                 return self.respond(pic[0],content_type=pic[1],cache='private, max-age=86400')
             return self.respond({'error':'Not found'},404)
-        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png'}
+        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png'}
         if u.path not in files: return self.respond({'error':'Not found'},404)
         f=ROOT/'public'/files[u.path]
         return self.respond(f.read_bytes(),content_type={'html':'text/html; charset=utf-8','js':'text/javascript; charset=utf-8','css':'text/css; charset=utf-8','woff':'font/woff','png':'image/png'}[f.suffix[1:]])
@@ -1886,6 +1925,20 @@ class Handler(BaseHTTPRequestHandler):
                 elif p.get('auto') is False and auto_list_id(c)==row['id']: c.execute("DELETE FROM settings WHERE key='auto_list'")
             log(f'list saved: {name}')
             return {'ok':True}
+        elif self.path=='/api/limit/set':
+            v=str(p.get('cap') or '').strip()
+            if v and (not v.isdigit() or not 1<=int(v)<=1_000_000): raise ValueError('Enter the limit as a whole number, for example 250.')
+            if v: settings_save({'limit_cap':v})
+            else:
+                with LOCK,connect() as c: c.execute("DELETE FROM settings WHERE key='limit_cap'")
+            return limit_state()
+        elif self.path=='/api/blocked/xlsx':
+            with connect() as c: people=limit.blocked(c)['people']
+            ids=p.get('ids')
+            if isinstance(ids,list):
+                want={int(x) for x in ids if str(x).isdigit()}; people=[x for x in people if x['contact_id'] in want]
+            if not people: raise ValueError('Choose at least one person to export.')
+            return {'filename':'blocked-by-limit-%s.xlsx'%datetime.now(TZ).strftime('%Y-%m-%d-%H%M'),'data':base64.b64encode(limit.blocked_xlsx(people)).decode()}
         elif self.path=='/api/list/delete-preview':
             with connect() as c: return list_delete_preview(c,p.get('id'))
         elif self.path=='/api/list/delete':

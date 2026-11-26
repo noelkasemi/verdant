@@ -31,8 +31,10 @@ There are no third-party Python packages except `openpyxl` (Excel files) and `tz
 | `ga4.py` | Reads visit data from a web-analytics property with a service-account key, attributes visits to campaigns. |
 | `buttonclicks.py` | Stores and parses the provider's own per-template button-click statistics. |
 | `spend.py` | Stores and parses the provider's daily pricing statistics. |
+| `limit.py` | Reads the delivery log to work out used slots, forecasts, blocked people and deliverability scores. |
 | `public/app.js` | The single-page app: navigation, contacts, campaigns, templates, conversations, settings, modals. |
 | `public/reports.js` | The Reports screens and charts (plain SVG, no chart library). |
+| `public/limit.js` | The sending-limit meter, slots view, blocked-contacts page and campaign score. |
 | `public/pink.js` | Pink Mode text dictionary and theme transition. |
 | `public/birthday.js/css` | A self-contained yearly surprise screen that only appears on one date. |
 
