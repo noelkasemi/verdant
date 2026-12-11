@@ -20,6 +20,14 @@ Verdant runs on one computer you own. It is a small web app (Python on the serve
 
 See [docs/FEATURES.md](docs/FEATURES.md) for a full walk-through and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it is built.
 
+## Download for Windows
+
+Grab the installer from the [latest release](https://github.com/noelkasemi/verdant/releases/latest) (`Verdant-Setup-<version>.exe`) and run it. It installs for your user only, needs no administrator rights and no Python, and opens Verdant in its own window. Your data is kept in `%APPDATA%\\Verdant\\data` and an uninstall leaves it alone.
+
+The installer is **not code-signed yet**, so Windows SmartScreen may warn: choose *More info*, then *Run anyway*. The first time you open Verdant a short tutorial walks you through the password, connecting WhatsApp and the webhook (replay it from the sidebar). Closing the window stops Verdant, and campaigns only send while it is open.
+
+To build the installer yourself: `npm install`, then `npm run dist` (output in `release/`; `npm run app` opens the window from source).
+
 ## Quick start
 
 You need Python 3.11 or newer.

@@ -15,7 +15,7 @@ import limit
 import ga4
 import spend
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get('VERDANT_ROOT') or Path(__file__).resolve().parent)   # the installed app points this at its resources folder
 DATA = Path(os.environ.get('VERDANT_DATA', str(ROOT / 'data')))
 DATA.mkdir(exist_ok=True, parents=True)
 DB = DATA / 'verdant.db'
@@ -1704,10 +1704,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not pic: return self.respond({'error':'Not found'},404,cache='private, max-age=300')
                 return self.respond(pic[0],content_type=pic[1],cache='private, max-age=86400')
             return self.respond({'error':'Not found'},404)
-        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png'}
+        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png','/logo.svg':'logo.svg','/onboarding.js':'onboarding.js','/onboarding.css':'onboarding.css'}
         if u.path not in files: return self.respond({'error':'Not found'},404)
         f=ROOT/'public'/files[u.path]
-        return self.respond(f.read_bytes(),content_type={'html':'text/html; charset=utf-8','js':'text/javascript; charset=utf-8','css':'text/css; charset=utf-8','woff':'font/woff','png':'image/png'}[f.suffix[1:]])
+        return self.respond(f.read_bytes(),content_type={'html':'text/html; charset=utf-8','js':'text/javascript; charset=utf-8','css':'text/css; charset=utf-8','woff':'font/woff','png':'image/png','svg':'image/svg+xml'}[f.suffix[1:]])
     def click(self,code):
         """Someone opened a counted link: count it (unless it looks like a program, not a person) and send them on."""
         gone=lambda: self.respond('This link is no longer available.',404,content_type='text/plain; charset=utf-8')
