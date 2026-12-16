@@ -241,6 +241,16 @@ class ConversationTests(HttpTests):
         self.assertEqual(self.get('/api/state')['unread'],1)
         self.assertEqual(self.post('/api/conversations/read',{'phone':'+355691234567'})[0],200)
         self.assertEqual(self.get('/api/state')['unread'],0)
+    def test_mark_all_as_read_clears_every_unread_badge_and_sends_nothing(self):
+        self.inbound();self.inbound(wa_id='wamid.two')
+        self.assertGreaterEqual(self.get('/api/state')['unread'],1)
+        sent=[];real=server.graph;server.graph=lambda *a,**k:sent.append(a) or {}
+        try: code,r=self.post('/api/conversations/read',{'all':True})
+        finally: server.graph=real
+        self.assertEqual(code,200);self.assertGreaterEqual(r['marked'],1);self.assertEqual(sent,[])           # nothing goes to WhatsApp
+        self.assertEqual(self.get('/api/state')['unread'],0)
+        self.assertEqual(self.post('/api/conversations/read',{'all':True})[1]['marked'],0)
+        self.assertEqual(len(self.get('/api/conversations')['conversations']),1)                              # the chats themselves stay
     def test_contact_name_wins_and_media_gets_a_label(self):
         with server.connect() as c:c.execute("INSERT INTO contacts(name,phone,consent) VALUES('Arta Contact','+355691234567',1)")
         self.inbound(kind='image',wa_id='wamid.img')
@@ -730,9 +740,9 @@ class CatalogTests(SenderTests):
         server.graph=fake
         code,r=self.sync(sid,catalog_id='555');self.assertEqual(code,400)                         # a token without the permission: say so, list what it has
         self.assertIn('does not have the “catalog_management” permission',r['error']);self.assertIn('whatsapp_business_messaging',r['error']);self.assertIn('Generate token',r['error'])
-        state['scopes'].append('catalog_management');state['cats']=['1000000000000002']
+        state['scopes'].append('catalog_management');state['cats']=['699052032268440']
         code,r=self.sync(sid,catalog_id='555');self.assertEqual(code,400)                         # the token is fine: the catalogue itself is not shared with the system user
-        self.assertIn('has the catalogue permission',r['error']);self.assertIn('Full access',r['error']);self.assertIn('1000000000000002',r['error'])
+        self.assertIn('has the catalogue permission',r['error']);self.assertIn('Full access',r['error']);self.assertIn('699052032268440',r['error'])
         state['valid']=False;self.assertIn('no longer valid',self.sync(sid,catalog_id='555')[1]['error'])
         state['valid']=True;state['scopes']=['whatsapp_business_management'];self.catalogs=[]
         code,r=self.sync(sid);self.assertIn('catalog_management',r['error'])                      # an empty answer from a token without the permission is the same story
@@ -833,7 +843,7 @@ class CatalogTests(SenderTests):
         finally: server.CAT_MAX=keep
     def test_pasted_product_links_are_looked_up_with_meta(self):
         sid=self.add_beta();seen=[]
-        products={'1000000000000001':{'retailer_id':'toast-850','name':'Bukë Tost Integrale 850g','price':'350 ALL','image_url':'https://cdn.example/bun.png','availability':'in stock','visibility':'published'},
+        products={'28182753031385906':{'retailer_id':'toast-850','name':'Bukë Tost Integrale 850g','price':'350 ALL','image_url':'https://cdn.example/bun.png','availability':'in stock','visibility':'published'},
                   '555111':{'retailer_id':'bun-1','name':'Burger bun','price':'120 ALL'}}
         def fake(path,payload=None):
             seen.append(path);pid=path.split('?')[0]
@@ -841,15 +851,15 @@ class CatalogTests(SenderTests):
             if pid=='777777': return {'name':'No code'}
             raise ValueError('Unsupported get request. Object with ID '+pid+' does not exist')
         server.graph=fake
-        text='Bukë https://wa.me/p/1000000000000001/1000000000000003\nhttps://wa.me/p/555111/355691234568\nhttps://wa.me/p/1000000000000001/1000000000000003\nhttps://wa.me/p/999999/355691234568\nhttps://wa.me/p/777777/355691234568'
+        text='Bukë https://wa.me/p/28182753031385906/265339405340758\nhttps://wa.me/p/555111/355691234567\nhttps://wa.me/p/28182753031385906/265339405340758\nhttps://wa.me/p/999999/355691234567\nhttps://wa.me/p/777777/355691234567'
         code,r=self.imp(sid,text=text);self.assertEqual((code,r['links'],r['stored']),(200,4,False));self.assertEqual(seen,[])        # a preview does not call Meta, and a repeated link counts once
         code,r=self.imp(sid,text=text,commit=True);self.assertEqual(code,200);self.assertEqual((r['links'],r['count'],r['total'],r['failed_count']),(4,2,2,2))
         self.assertEqual({f['id'] for f in r['failed']},{'999999','777777'});self.assertIn('does not exist',[f for f in r['failed'] if f['id']=='999999'][0]['error'])
         c=self.cat(sid);self.assertEqual([(i['id'],i['name'],i['price'],i['img'],i['visible']) for i in c['items']],[('toast-850','Bukë Tost Integrale 850g','350 ALL',True,'published'),('bun-1','Burger bun','120 ALL',False,'')])
         self.assertEqual(c['info']['source'],'import')
         products['4242']={'retailer_id':'pizza-1','name':'Pizza dough'}
-        r=self.imp(sid,text='https://www.whatsapp.com/product/4242/355691234568/',commit=True,keep=True)[1];self.assertEqual(r['total'],3)   # adding keeps the earlier products
-        code,r=self.imp(sid,text='https://wa.me/p/999999/355691234568',commit=True)
+        r=self.imp(sid,text='https://www.whatsapp.com/product/4242/355691234567/',commit=True,keep=True)[1];self.assertEqual(r['total'],3)   # adding keeps the earlier products
+        code,r=self.imp(sid,text='https://wa.me/p/999999/355691234567',commit=True)
         self.assertEqual(code,400);self.assertIn('WhatsApp Business app',r['error']);self.assertIn('does not exist',r['error']);self.assertEqual(len(self.cat(sid)['items']),3)   # nothing readable: clear error, old list untouched
         self.assertEqual(self.imp(sid,text='\n'.join(f'https://wa.me/p/{100000+i}/1' for i in range(101)))[0],400)                              # too many at once
         self.assertEqual(self.imp(sid,filename='x.csv',data=base64.b64encode(b'code,name\nhttps://wa.me/p/555111/1,Link in a file').decode())[1]['count'],1)  # a file is always read as a table
@@ -924,13 +934,13 @@ class TemplateRulesTests(unittest.TestCase):
         return str(cm.exception)
     def test_default_template_with_every_part(self):
         r=tpl.build_create({**self.base,'header':{'format':'IMAGE'},'footer':'Shkruani STOP','buttons':[
-            {'type':'QUICK_REPLY','text':'PO'},{'type':'URL','text':'Shiko','url':'https://example.al/p/{{1}}','example':'buke'},
-            {'type':'PHONE_NUMBER','text':'Na telefono','phone':'+355 69 123 4568'},{'type':'COPY_CODE','example':'BETA10'}]},'4::abc')
+            {'type':'QUICK_REPLY','text':'PO'},{'type':'URL','text':'Shiko','url':'https://beta.al/p/{{1}}','example':'buke'},
+            {'type':'PHONE_NUMBER','text':'Na telefono','phone':'+355 69 123 4567'},{'type':'COPY_CODE','example':'BETA10'}]},'4::abc')
         self.assertEqual(r['category'],'MARKETING');c={x['type']:x for x in r['components']}
         self.assertEqual(c['HEADER'],{'type':'HEADER','format':'IMAGE','example':{'header_handle':['4::abc']}})
         self.assertEqual(c['BODY']['example'],{'body_text':[['Arta']]});self.assertEqual(c['FOOTER']['text'],'Shkruani STOP')
-        self.assertEqual(c['BUTTONS']['buttons'],[{'type':'QUICK_REPLY','text':'PO'},{'type':'URL','text':'Shiko','url':'https://example.al/p/{{1}}','example':['https://example.al/p/buke']},
-            {'type':'PHONE_NUMBER','text':'Na telefono','phone_number':'+355691234568'},{'type':'COPY_CODE','example':'BETA10'}])
+        self.assertEqual(c['BUTTONS']['buttons'],[{'type':'QUICK_REPLY','text':'PO'},{'type':'URL','text':'Shiko','url':'https://beta.al/p/{{1}}','example':['https://beta.al/p/buke']},
+            {'type':'PHONE_NUMBER','text':'Na telefono','phone_number':'+355691234567'},{'type':'COPY_CODE','example':'BETA10'}])
     def test_text_header_and_location_header(self):
         r=tpl.build_create({**self.base,'header':{'format':'TEXT','text':'Mirë se vini {{1}}','example':'Arta'}},None)
         self.assertEqual(r['components'][0],{'type':'HEADER','format':'TEXT','text':'Mirë se vini {{1}}','example':{'header_text':['Arta']}})
@@ -1013,6 +1023,12 @@ class TemplateServerTests(ConversationTests):
             sent.clear();code,r=self.post('/api/template/create',{**body,'name':'Bad Name'})
             self.assertEqual(code,400);self.assertIn('lowercase',r['error']);self.assertFalse(sent)
         finally:server.graph,server.meta_sample_handle=og,os_
+    def test_template_rows_open_a_preview_with_every_part(self):
+        js=self.request('/app.js')[1].decode(); css=self.request('/style.css')[1].decode()
+        self.assertIn('data-preview="${i}"',js); self.assertIn('function showTemplate(i)',js); self.assertIn('function templatePreviewParts(t)',js)
+        f=js[js.index('function showTemplate(i)'):js.index('function tplStatusCell')]
+        for part in ('rejected_reason','bubbleHtml(templatePreviewParts(t))','t.category','t.language','t.status'): self.assertIn(part,f)
+        self.assertIn("if(e.target.closest('[data-template]'))return",js); self.assertIn('data-template="${i}">Use template',js); self.assertIn('.tpl-preview',css)
     def test_templates_from_meta_describe_what_they_need(self):
         og=server.graph
         server.graph=lambda path,payload=None:{'data':[{'name':'foto','language':'sq','status':'APPROVED','category':'MARKETING','components':[{'type':'HEADER','format':'IMAGE'},{'type':'BODY','text':'Hi {{1}}'}]},
@@ -1520,6 +1536,43 @@ class ReportsEngineTests(ReportsSeed,ApiCase):
         day=[d for d in rep['daily'] if d['attempted']];self.assertEqual(len(day),1);self.assertEqual(day[0]['attempted'],8)
         self.assertEqual({f['code'] for f in rep['failures']},{131026,131049});self.assertTrue(all(f['title'] and f['count']==1 for f in rep['failures']))
         self.assertEqual({c['name'] for c in rep['campaigns']},{'Spring','Autumn'});self.assertTrue(rep['insights'])
+    def seed_retry(self):
+        """Campaign 'Big' fails for 5 numbers, 'Big (retry)' fails for the same 5 (one written another way); then 'Big (retry 2)' reaches one of them. 1 more number was fine."""
+        day=(datetime.now(timezone.utc)-timedelta(days=2)).replace(hour=10,minute=0,second=0,microsecond=0)
+        t=lambda m:(day+timedelta(minutes=m)).isoformat()
+        err='[{"code":131026,"title":"Message undeliverable"}]'
+        with server.connect() as c:
+            for cid,nm in ((1,'Big'),(2,'Big (retry)'),(3,'Big (retry 2)')): c.execute("INSERT INTO campaigns(id,name,body,template,language,tag,repeat,status,track) VALUES(?,?,'Hi','','sq','','once','completed',0)",(cid,nm))
+            def add(camp,phone,st,m,run=None): c.execute("INSERT INTO deliveries(campaign,run,contact,phone,status,created,error,message_id) VALUES(?,?,0,?,?,?,?,?)",(camp,run or t(m),phone,st,t(m),err if st=='failed' else None,f'w{camp}{phone}{m}'))
+            for i in range(5): add(1,f'+3556922200{i:02d}','failed',i)
+            add(1,'+355692229999','delivered',6)
+            for i in range(5): add(2,f'+3556922200{i:02d}','failed',100+i)
+            c.execute("UPDATE deliveries SET phone='0692220003' WHERE campaign=2 AND phone='+355692220003'")          # the same number typed the other way
+            add(3,'+355692220001','delivered',200)
+    def test_a_number_that_fails_again_in_a_retry_is_counted_once(self):
+        self.seed_retry()
+        with server.connect() as c: rep=reports.build(c,self.per(),self.FLT,self.TZ)
+        k=rep['kpis']['cur']
+        self.assertEqual(k['failed_messages'],10)                        # 10 failed attempts ...
+        self.assertEqual(k['failed'],4)                                  # ... but 5 different numbers, and one of them was reached later
+        self.assertEqual(k['failed_campaigns'],2)
+        self.assertEqual(k['fail_rate'],round(4/6,4))                    # 6 different numbers were tried
+        self.assertEqual(sum(d['failed'] for d in rep['daily']),4)
+        self.assertEqual(sum(f['count'] for f in rep['failures']),4);self.assertEqual(rep['failures'][0]['campaigns'],2)
+        by={x['name']:x for x in rep['campaigns']}
+        self.assertEqual((by['Big']['failed'],by['Big (retry)']['failed']),(5,5))                         # each campaign still shows its own failures
+        self.assertTrue(any('4 numbers' in i['text'] for i in rep['insights']))
+    def test_one_campaign_picked_shows_its_own_failed_numbers(self):
+        self.seed_retry()
+        with server.connect() as c: rep=reports.build(c,self.per(),{**self.FLT,'campaign':2},self.TZ)
+        self.assertEqual((rep['kpis']['cur']['failed'],rep['kpis']['cur']['failed_messages']),(5,5))
+    def test_the_failed_numbers_sheet_lists_each_number_once(self):
+        self.seed_retry()
+        with server.connect() as c: rows=reports.all_rows_for_export(c,self.per(),self.FLT)
+        got=reports.unique_failed_rows(rows)
+        self.assertEqual(sorted(reports.norm_phone(r['phone']) for r in got),['355692220000','355692220002','355692220003','355692220004'])
+        self.assertEqual(len(reports.unique_failed_rows(rows,True)),5)
+        self.assertEqual({reports.norm_phone(p) for p in ('0692220003','+355 69 222 0003','00355692220003','355692220003','692220003')},{'355692220003'})
     def test_an_empty_period_has_no_data_and_does_not_divide_by_zero(self):
         with server.connect() as c: rep=reports.build(c,self.per('7'),self.FLT,self.TZ)
         self.assertFalse(rep['has_data']);self.assertEqual(rep['kpis']['cur']['attempted'],0);self.assertIn(rep['kpis']['cur'].get('read_rate',0),(0,None))
@@ -1758,7 +1811,7 @@ class FakeMeta:
         raise ValueError('unexpected '+path)
     def asked(self,text): return [p for p,_ in self.calls if text in p]
 
-class ButtonClicksTests(ReportsSeed,ApiCase):
+class MetaClicksTests(ReportsSeed,ApiCase):
     """Link clicks counted by Meta (template button analytics): nothing runs through this computer, so customers never depend on it."""
     def setUp(self):
         super().setUp();server._insights_probed.clear();self._graph=server.graph;self._hints=server.INSIGHTS_NODE_HINTS;server.INSIGHTS_NODE_HINTS={}
@@ -1887,8 +1940,8 @@ class ButtonClicksTests(ReportsSeed,ApiCase):
         app=self.request('/app.js')[1].decode()
         for gone in ('trackOption','data-trackurl','public_base','Count link clicks'): self.assertNotIn(gone,app,gone)
         js=self.request('/reports.js')[1].decode()
-        self.assertIn('function rpClicks',js)
-        for gone in ('function rpEnableClicks','report/clicks/enable'): self.assertNotIn(gone,js,gone)      # the link-count switch moved to the analytics connection
+        for f in ('function rpClicks','function rpEnableClicks','Turn on for this number','report/clicks/enable'): self.assertIn(f,js,f)
+        self.assertIn('can’t be switched off again',js)                                                                     # the irreversible step is explained before it is taken
     # ---- the analytics switch lives on the WhatsApp Account, not the Messaging Account Verdant has saved ----
     def test_the_switch_goes_to_the_whatsapp_account_that_lists_the_number_and_that_account_is_remembered(self):
         self.seed();server.INSIGHTS_NODE_HINTS={'555':['9001','9002']};fake=FakeMeta(self.day(),refuse={'999'},members={'9001':['555']});server.graph=fake
@@ -2138,3 +2191,41 @@ class SendingLimitTests(ApiCase):
         for sel in ('.lim-chip','.lim-face','.sc-tip','.lim-modal','.lim-track','.lim-x'):self.assertIn(sel,css,sel)
         for f in ('function limOutside','lim-x','Next slot in'):self.assertIn(f,js,f)
         self.assertLess(app.index("limitChip()"),app.index('<div class="top-right">'))   # the meter sits beside the breadcrumb, not in the right-hand group
+
+
+class LinkVisitScopeTests(ApiCase):
+    def test_the_total_only_counts_pages_a_campaign_links_to(self):
+        """The website also gets visits to other catalogues and its home page; those are not link visits of these messages."""
+        import ga4
+        with server.connect() as c:
+            c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('ga4_on','yes'),('ga4_property','1')")
+            c.execute("INSERT INTO campaigns(id,name,kind,body,template,language,tag,repeat,next_run,status,created) VALUES(1,'A','Promotion','See https://x.example/festat?t=a','','sq','All contacts','once','','completed','2026-12-01T10:00:00+00:00')")
+            for page,s,u in (('/festat?t=a',10,8),('/promo',50,40),('/',7,7)):
+                c.execute("INSERT INTO ga4_visits(day,page,source,medium,campaign,sessions,users) VALUES('2026-12-02',?,'(direct)','(none)','(direct)',?,?)",(page,s,u))
+            rep={'kpis':{'cur':{'delivered':100},'prev':None},'daily':[],'prev_daily':[],'campaigns':[],'lists':[],'engaged':[],'links':{}}
+            ga4.overlay(rep,c,{'from':'2026-12-01','to':'2026-12-31'},{},lambda d,g:d,'day',None)
+        g=rep['links']['ga4']
+        self.assertEqual((g['totals']['visits'],g['totals']['people']),(10,8))
+        self.assertEqual([p['page'] for p in g['pages']],['/festat?t=a'])
+
+
+class ClickableCardsAndCampaignPageTests(HttpTests):
+    def test_every_overview_card_opens_its_detail_view(self):
+        js=self.request('/reports.js')[1].decode()
+        for k in ('attempted','delivered','read','replied','clicks','failed'):self.assertIn(k+":['",js[js.index('const RP_GO='):js.index('function rpKpis')],k)
+        self.assertIn('data-rp-go=',js);self.assertIn("'arrived'",js)
+        import reports
+        self.assertEqual(reports.STATUS_GROUPS['arrived'],('delivered','read'))
+    def test_campaigns_open_in_the_app_with_a_button_to_the_full_report(self):
+        js=self.request('/app.js')[1].decode()
+        for f in ('function openCampaign(','function campaignDetail(','function openCampaignReport(','data-open-camp','View full report','Who it went to','What was sent'):self.assertIn(f,js,f)
+        self.assertNotIn('data-detail',js)
+    def test_contact_lists_are_capped_with_show_more(self):
+        js=self.request('/app.js')[1].decode()
+        self.assertIn('const CONTACT_STEP=100',js);self.assertIn('data-contact-more',js);self.assertIn('vis.map(c=>',js)
+    def test_dropdowns_are_custom_everywhere(self):
+        code,html,_=self.request('/');self.assertIn(b'/dropdown.js',html)
+        code,js,h=self.request('/dropdown.js');self.assertEqual(code,200);self.assertIn('javascript',h['Content-Type'])
+        css=self.request('/style.css')[1].decode()
+        for sel in ('select.dd-native','.dd-btn','.dd-menu','.modal-tpl'):self.assertIn(sel,css,sel)
+        self.assertIn('{cls:\'modal-tpl\'}',self.request('/app.js')[1].decode())

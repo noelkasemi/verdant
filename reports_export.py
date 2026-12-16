@@ -15,6 +15,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 import minipdf
+import reports
 
 # Colours (light paper). The same roles as the Reports page: delivered and read are steps of the brand green.
 INK, MUTED, LINE, GREEN, LIME, PAPER = '#172e28', '#76847d', '#e3e9e3', '#176b4a', '#d8f29a', '#f6f8f4'
@@ -117,7 +118,7 @@ def kpi_list(rep):
         ('Read', c['read'], c['read_rate'], change_text(c['read_rate'], g('read_rate'), True), 'Opened, as % of delivered (needs read receipts on)'),
         ('Replied', c['replied'], c['reply_rate'], change_text(c['reply_rate'], g('reply_rate'), True), 'Wrote back within 7 days, as % of delivered'),
         _click_kpi(rep, c, g),
-        ('Failed', c['failed'], c['fail_rate'], change_text(c['fail_rate'], g('fail_rate'), True), 'Could not be delivered, as % of sent'),
+        ('Failed', c['failed'], c['fail_rate'], change_text(c['fail_rate'], g('fail_rate'), True), 'Different numbers that could not be reached (a number failing again in a retry counts once), as % of numbers tried'),
     ]
 
 
@@ -345,7 +346,7 @@ def xlsx_bytes(kind, rep, rows, camp, business, tz, replies=None):
     # problems
     ws5 = wb.create_sheet('Delivery problems')
     _sheet_title(ws5, 'Delivery problems', sub)
-    _table(ws5, 4, 1, ['What happened', 'Messages', 'Campaigns affected', 'What to do', 'Meta error code'], [[f['title'], f['count'], f['campaigns'], f['advice'], f['code'] or ''] for f in rep['failures']],
+    _table(ws5, 4, 1, ['What happened', 'Numbers', 'Campaigns affected', 'What to do', 'Meta error code'], [[f['title'], f['count'], f['campaigns'], f['advice'], f['code'] or ''] for f in rep['failures']],
            formats={1: '#,##0', 2: '#,##0'}, widths={0: 38, 3: 80}, plain=not visual)
     # links
     ws6 = wb.create_sheet('Links')
@@ -421,9 +422,9 @@ def xlsx_bytes(kind, rep, rows, camp, business, tz, replies=None):
     ws10.freeze_panes = 'A5'
     if rows: ws10.auto_filter.ref = f'A4:{get_column_letter(len(mhead))}{4 + len(rows)}'
     # numbers that failed, for a clean-up
-    failed = [r for r in rows if r['status'] == 'failed']
+    failed = reports.unique_failed_rows(rows, bool(rep['filters'].get('campaign')))
     ws11 = wb.create_sheet('Failed numbers')
-    _sheet_title(ws11, 'Numbers that failed', sub + '  ·  check these before messaging them again')
+    _sheet_title(ws11, 'Numbers that failed', sub + f'  ·  {num(len(failed))} different numbers, newest failure each  ·  check these before messaging them again')
     _table(ws11, 4, 1, ['Name', 'Phone number', 'Campaign', 'Reason', 'When'], [[r['name'], r['phone'], r['campaign'], r['reason'], local(r['sent_at'], tz)] for r in failed], widths={0: 26, 1: 17, 2: 28, 3: 50, 4: 17}, plain=not visual)
     if visual: _xlsx_charts(wb, ws, ws2, ws3, ws5, len(drows), len(crow), len(rep['failures']), rep, note_row + 2)
     for sheet in wb.worksheets:
@@ -444,7 +445,7 @@ def _xlsx_charts(wb, overview, over_time, camps, problems, n_days, n_camps, n_fa
         overview.add_chart(ch, f'A{start_row}')
     k = rep['kpis']['cur']
     if k['attempted']:
-        mix = [('Read', k['read']), ('Delivered, not read', k['delivered'] - k['read']), ('On the way', k['on_the_way']), ('Failed', k['failed'])]
+        mix = [('Read', k['read']), ('Delivered, not read', k['delivered'] - k['read']), ('On the way', k['on_the_way']), ('Failed attempts', k['failed_messages'])]
         r0 = 4; col0 = 8
         overview.cell(row=r0, column=col0, value='Chart data: outcome').font = _font(bold=True, color='76847D'); overview.cell(row=r0, column=col0 + 1, value='Messages').font = _font(bold=True, color='76847D')
         for i, (n, v) in enumerate(mix, 1): overview.cell(row=r0 + i, column=col0, value=n); overview.cell(row=r0 + i, column=col0 + 1, value=max(0, v))
@@ -675,7 +676,7 @@ def pdf_bytes(kind, rep, rows, camp, business, tz):
         _table_pdf(lay, ['Campaign', 'Audience', 'Sent', 'Delivered', 'Read', 'Replied'] + ([('Visits' if src == 'ga4' else 'Clicks')] if src != 'none' else []) + ['Failed'], rows_c, [4.2, 2.6, 1, 1.5, 1.5, 1] + ([1] if src != 'none' else []) + [1], ['l', 'l', 'r', 'l', 'l', 'r'] + (['r'] if src != 'none' else []) + ['r'],
                    title='Campaigns' + (f' (first 25 of {len(rep["campaigns"])})' if visual and len(rep['campaigns']) > 25 else ''), bars={3: C_DELIVERED, 4: C_READ})
     if rep['failures']:
-        _table_pdf(lay, ['What happened', 'Messages', 'What to do'], [[f['title'], num(f['count']), f['advice'] or '–'] for f in rep['failures'][:12]], [3.5, 1.4, 7], ['l', 'r', 'l'], title='Delivery problems', size=8, row_h=16, wrap_cols=(0, 2))
+        _table_pdf(lay, ['What happened', 'Numbers', 'What to do'], [[f['title'], num(f['count']), f['advice'] or '–'] for f in rep['failures'][:12]], [3.5, 1.4, 7], ['l', 'r', 'l'], title='Delivery problems', size=8, row_h=16, wrap_cols=(0, 2))
     if rep['lists']:
         lc = src == 'own'
         _table_pdf(lay, ['List', 'Sent', 'Delivered', 'Read', 'Replied'] + (['Clicks'] if lc else []) + ['Failed'], [[l['name'], num(l['attempted']), l['delivery_rate'], l['read_rate'], num(l['replied'])] + ([num(l['clicks'])] if lc else []) + [num(l['failed'])] for l in rep['lists'][:15]],

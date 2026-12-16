@@ -183,22 +183,24 @@ function rpNoData(d){const never=!d.first_send;return empty(never?'Your reports 
 
 /* ---------- overview ---------- */
 function rpRing(r){const p=Math.max(0,Math.min(1,+r||0)),C=2*Math.PI*21;return `<span class="rp-ring" aria-hidden="true"><svg viewBox="0 0 52 52"><circle class="t" cx="26" cy="26" r="21"/><circle class="v" cx="26" cy="26" r="21" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${Math.round(p*100)}</b></span>`}
+/* where each overview card leads: [tab and message filter, tooltip] */
+const RP_GO={attempted:['messages|all','See every message'],delivered:['messages|arrived','See the messages that arrived'],read:['messages|read','See the messages that were read'],replied:['replies','See who replied'],clicks:['links','See where the visits came from'],failed:['messages|failed','See the messages that failed and why']};
 function rpKpis(d,opts={}){
   const c=d.kpis.cur,p=d.kpis.prev,P=(k)=>p?p[k]:null,src=opts.src||d.clicks_source;
   const defs=[['attempted','Messages sent',c.attempted,null,'handed to WhatsApp',P('attempted'),null],['delivered','Delivered',c.delivered,c.delivery_rate,'of sent',P('delivered'),P('delivery_rate')],
     ['read','Read',c.read,c.read_rate,'of delivered',P('read'),P('read_rate')],['replied','Replied',c.replied,c.reply_rate,'of delivered',P('replied'),P('reply_rate')],
-    ['clicks',rpLbl(),c.clicks,c.click_rate,c.clickers+(c.clickers===1?' person':' people'),P('clicks'),P('click_rate')],['failed','Failed',c.failed,c.fail_rate,'of sent',P('failed'),P('fail_rate')]];
-  return `<div class="rp-kpis">${defs.map(([k,l,v,r,sub,pv,pr])=>{const s=RP_SERIES[k],col=s?s.c:'failed',chart=s&&!opts.flat,open=k==='replied'&&(chart||opts.camp),btn=chart||open;
+    ['clicks',rpLbl(),c.clicks,c.click_rate,rpGa()&&src==='ga4'?c.clickers+(c.clickers===1?' daily visitor':' daily visitors'):c.clickers+(c.clickers===1?' person':' people'),P('clicks'),P('click_rate')],['failed','Failed',c.failed,c.fail_rate,opts.flat?'of sent':'of numbers tried'+(c.failed_campaigns>1?', in '+c.failed_campaigns+' campaigns':''),P('failed'),P('fail_rate')]];
+  return `<div class="rp-kpis">${defs.map(([k,l,v,r,sub,pv,pr])=>{const s=RP_SERIES[k],col=s?s.c:'failed',go=!opts.flat&&RP_GO[k],open=k==='replied'&&opts.flat&&opts.camp,btn=go||open;
     if(k==='clicks'&&src==='none')return `<button type="button" class="rp-kpi rp-kpi-off" style="--k:var(--rp-clicks)" data-rp-tab="links" title="Connect Google Analytics to count link visits"><span class="rp-kpi-l"><i></i>${l}</span><span class="rp-kpi-v">—</span><span class="rp-kpi-s">Not counted yet. Set it up in Links</span><span class="rp-kpi-f"></span></button>`;
-    return `<${btn?'button type="button"':'div'} class="rp-kpi ${chart&&rp.focus===k?'focus':''} ${open?'rp-kpi-open':''}" style="--k:var(--rp-${col})" ${open?`data-rp-open="replies" ${opts.camp?`data-rp-open-camp="${opts.camp}"`:''} title="See who replied"`:chart?`data-rp-focus="${k}" aria-pressed="${rp.focus===k}"`:''}>
+    return `<${btn?'button type="button"':'div'} class="rp-kpi ${go&&rp.focus===k?'focus':''} ${btn?'rp-kpi-open':''}" style="--k:var(--rp-${col})" ${open?`data-rp-open="replies" data-rp-open-camp="${opts.camp}" title="See who replied"`:go?`data-rp-go="${go[0]}" data-rp-kpi="${k}" title="${go[1]}"`:''}>
     <span class="rp-kpi-l">${k==='failed'?icon('alert'):'<i></i>'}${l}</span><span class="rp-kpi-mid"><span class="rp-kpi-v">${k==='clicks'&&opts.shared?'~':''}${rpN(v)}</span>${r!=null?rpRing(r):''}</span>
-    <span class="rp-kpi-s">${r!=null?`<b>${rpPct(r)}</b> ${esc(sub)}`:esc(sub)}${open?'<em class="rp-kpi-go">See who ›</em>':''}</span>
-    <span class="rp-kpi-f">${opts.flat?'':rpDelta(r!=null?r:v,r!=null?pr:pv,r!=null,k==='failed')}${chart||k==='failed'&&!opts.flat?rpSpark(k==='failed'?d.daily.map(x=>x.failed):rpDaily(d,k),col):''}</span></${btn?'button':'div'}>`}).join('')}</div>`}
+    <span class="rp-kpi-s">${r!=null?`<b>${rpPct(r)}</b> ${esc(sub)}`:esc(sub)}${open?'<em class="rp-kpi-go">See who ›</em>':go?'<em class="rp-kpi-go">Details ›</em>':''}</span>
+    <span class="rp-kpi-f">${opts.flat?'':rpDelta(r!=null?r:v,r!=null?pr:pv,r!=null,k==='failed')}${go?rpSpark(k==='failed'?d.daily.map(x=>x.failed):rpDaily(d,k),col):''}</span></${btn?'button':'div'}>`}).join('')}</div>`}
 function rpFunnel(k){const top=Math.max(1,k.attempted);
   return `<div class="rp-funnel">${[['Sent',k.attempted,null,'sent',''],['Delivered',k.delivered,k.delivery_rate,'delivered','of sent'],['Read',k.read,k.read_rate,'read','of delivered'],['Replied',k.replied,k.reply_rate,'replied','of delivered']].map(([n,v,r,c,b])=>
     `<div class="rp-fun" data-tip="${esc(n)}: ${rpN(v)}${r!=null?' ('+rpPct(r)+' '+b+')':''}"><span>${n}</span><div class="rp-track"><i style="width:${v?Math.max(1.2,v/top*100):0}%;background:var(--rp-${c})"></i></div><b>${rpN(v)}</b><em>${r==null?'':rpPct(r)+' '+b}</em></div>`).join('')}</div>`}
 function rpOutcome(k){
-  const parts=[['Read',k.read,'read'],['Delivered, not read',k.delivered-k.read,'delivered'],['On the way',k.on_the_way,'sent'],['Failed',k.failed,'failed'],['Waiting or skipped',k.pending+k.skipped+k.unclear,'other']].filter(p=>p[1]>0),tot=parts.reduce((a,p)=>a+p[1],0)||1;
+  const parts=[['Read',k.read,'read'],['Delivered, not read',k.delivered-k.read,'delivered'],['On the way',k.on_the_way,'sent'],['Failed attempts',k.failed_messages,'failed'],['Waiting or skipped',k.pending+k.skipped+k.unclear,'other']].filter(p=>p[1]>0),tot=parts.reduce((a,p)=>a+p[1],0)||1;
   return `<div class="rp-seg-bar" role="img" aria-label="${esc(parts.map(p=>p[0]+' '+p[1]).join(', '))}">${parts.map(([n,v,c])=>`<i style="flex:${v};background:var(--rp-${c})" data-tip="${esc(n)}: ${rpN(v)} (${rpPct(v/tot)})">${v/tot>=.12?`<span>${rpPct(v/tot)}</span>`:''}</i>`).join('')}</div>
   <ul class="rp-legend-list">${parts.map(([n,v,c])=>`<li><i style="background:var(--rp-${c})"></i><span>${c==='failed'?icon('alert'):''}${n}</span><b>${rpN(v)}</b></li>`).join('')}</ul>`}
 function rpFailures(d,all){
@@ -238,14 +240,14 @@ const RP_HELP={
  'Read':['Read','Messages the person opened. WhatsApp only tells us this for people who have read receipts switched on, so the real number is a little higher. The percentage is out of delivered messages.'],
  'Replied':['Replied','People who wrote back within 7 days of getting your message. The percentage is out of delivered messages.'],
  'Link clicks':['Link clicks','How many times someone tapped a link in your messages. One person can tap more than once, so this can be higher than the number of people.'],
- 'Link visits':['Link visits','Visits to your website that came from a WhatsApp message, counted by Google Analytics. A visit is not the same as a tap: it only counts when the page really opened, and Google can be up to a day late.'],
- 'Failed':['Failed','Messages WhatsApp could not deliver, for example a number that is not on WhatsApp. “Delivery problems” explains each reason.'],
+ 'Link visits':['Link visits','Visits (Google Analytics "sessions") to the pages your campaigns link to, by people who arrived directly or from WhatsApp. One person can make several visits, and the number under it counts each person once per day, so it is not the same as a website’s count of unique visitors. Your own test visits are included, and Google can be up to a day late.'],
+ 'Failed':['Failed','Different phone numbers WhatsApp could not deliver to, for example a number that is not on WhatsApp. A number that failed again when you retried a campaign is counted once, and one that a later message reached is not counted. “Delivery problems” explains each reason.'],
  'Messages over time':['Messages over time','One point per day (or per week for long periods). Move over the chart to see exact numbers. Use the names above it to show or hide a line, or tap a number in the row above to compare it with the period before.'],
  'What stands out':['What stands out','Things Verdant noticed in your numbers, such as a campaign that did much better or worse than usual.'],
  'From sent to replied':['From sent to replied','How many messages made it to each step. The shorter a bar gets, the more people dropped off there.'],
  'Where your messages are now':['Where your messages are now','The latest status of every message. Read and Delivered are good. “On the way” means WhatsApp has not confirmed it yet.'],
  'Where the messages are now':['Where the messages are now','The latest status of every message in this campaign. Read and Delivered are good. “On the way” means WhatsApp has not confirmed it yet.'],
- 'Delivery problems':['Delivery problems','Messages that did not go through, grouped by reason, with advice on how to fix each kind.'],
+ 'Delivery problems':['Delivery problems','Phone numbers that did not get the message, grouped by reason with advice on how to fix each kind. A number is counted once, by its newest failure.'],
  'Best times to send':['Best times to send','Each square is one day and hour. The darker it is, the better messages sent then did. Use it to choose when to send your next campaign.'],
  'Top campaigns':['Top campaigns','The campaigns with the most messages sent, and the share of delivered messages that were read.'],
  'Campaigns':['Campaigns','One row per campaign. Click a row to open its own numbers, timeline and links. Click a column name to sort by it.'],
@@ -347,9 +349,9 @@ function rpCampDetail(){
   <div class="rp-actions-row"><button class="btn secondary" data-rp-copy="${c.id}">Copy this campaign</button><span class="hint">Use the Export menu above to download this campaign as Excel or PDF.</span></div>`}
 
 /* ---------- messages ---------- */
-function rpMessages(d){const k=d.kpis.cur,n={all:k.targeted,read:k.read,delivered:k.delivered-k.read,sent:k.on_the_way,failed:k.failed,pending:k.pending,other:k.skipped+k.unclear};
+function rpMessages(d){const k=d.kpis.cur,n={all:k.targeted,arrived:k.delivered,read:k.read,delivered:k.delivered-k.read,sent:k.on_the_way,failed:k.failed_messages,pending:k.pending,other:k.skipped+k.unclear};
   return `<section class="panel rp-card flush"><div class="rp-card-h pad rp-msg-h"><div><h2>Every message</h2><p class="rp-sub">Search by name, number or campaign.</p></div><label class="search rp-csearch">${icon('search')}<input type="search" id="rp-mq" value="${esc(rp.msg.q)}" placeholder="Search messages" autocomplete="off" aria-label="Search messages"></label></div>
-  <div class="rp-pills rp-status" role="group" aria-label="Status">${[['all','All'],['read','Read'],['delivered','Delivered'],['sent','Sent'],['failed','Failed'],['pending','Waiting'],['other','Skipped']].filter(([s])=>s==='all'||n[s]).map(([s,l])=>`<button type="button" data-rp-msgstatus="${s}" class="${rp.msg.status===s?'on':''}" aria-pressed="${rp.msg.status===s}">${l}<span>${rpN(n[s])}</span></button>`).join('')}</div>
+  <div class="rp-pills rp-status" role="group" aria-label="Status">${[['all','All'],['arrived','Delivered or read'],['read','Read'],['delivered','Delivered, not read'],['sent','Sent'],['failed','Failed'],['pending','Waiting'],['other','Skipped']].filter(([s])=>s==='all'||n[s]).map(([s,l])=>`<button type="button" data-rp-msgstatus="${s}" class="${rp.msg.status===s?'on':''}" aria-pressed="${rp.msg.status===s}">${l}<span>${rpN(n[s])}</span></button>`).join('')}</div>
   <div id="rp-msgs"></div></section>`}
 function rpPaintMsgs(){const box=$('#rp-msgs');if(!box||rp.tab!=='messages')return;const m=rp.msg;
   if(m.err){box.innerHTML=`<div class="notice rp-err">${esc(m.err)}</div>`;return}
@@ -451,7 +453,7 @@ function rpBind(root){
   root.querySelectorAll('[data-rp-tab]').forEach(b=>b.onclick=()=>rpSetTab(b.dataset.rpTab,b.dataset.rpStatus));
   root.querySelectorAll('[data-rp-open]').forEach(b=>b.onclick=()=>{rp.focus='replied';rp.vis.add('replied');rp.rep.page=1;rp.rep.q='';
     if(b.dataset.rpOpenCamp){rp.campaign=b.dataset.rpOpenCamp;rp.campId=null;rp.camp=null;rp.tab='replies';rpPut('tab','replies');rpLoad()}else rpSetTab('replies')});
-  root.querySelectorAll('[data-rp-focus]').forEach(b=>b.onclick=()=>{rp.focus=b.dataset.rpFocus;rp.vis.add(rp.focus);rpPaint()});
+  root.querySelectorAll('[data-rp-go]').forEach(b=>b.onclick=()=>{const [t,st]=b.dataset.rpGo.split('|'),k=b.dataset.rpKpi;if(RP_SERIES[k]){rp.focus=k;rp.vis.add(k)}rp.rep.q='';rp.msg.q='';rpSetTab(t,st)});
   root.querySelectorAll('[data-rp-vis]').forEach(b=>b.onclick=()=>{const k=b.dataset.rpVis;if(rp.vis.has(k)){if(rp.vis.size>1)rp.vis.delete(k)}else rp.vis.add(k);if(!rp.vis.has(rp.focus))rp.focus=[...rp.vis][0];rpPaint()});
   root.querySelectorAll('[data-rp-aud]').forEach(b=>b.onclick=()=>{const k=b.dataset.rpAud;if(rp.audVis.has(k)){if(rp.audVis.size>1)rp.audVis.delete(k)}else rp.audVis.add(k);rpPaint()});
   root.querySelectorAll('[data-rp-heat]').forEach(b=>b.onclick=()=>{rp.heat=b.dataset.rpHeat;rpPaint()});
@@ -470,3 +472,6 @@ let rpResize;addEventListener('resize',()=>{clearTimeout(rpResize);rpResize=setT
 setInterval(()=>{if(page==='reports'&&$('#rp-root')&&!$('.modal-backdrop')&&document.visibilityState==='visible'&&!rp.loading&&!(document.activeElement&&document.activeElement.matches('input,select')))rpLoad(true)},60000);
 
 document.addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.rp-card,.rp-kpi,.rp-hero');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
+
+/* the cursor light belongs to the card the pointer is on: clear it when the pointer leaves so it is never left stamped on a card */
+document.addEventListener('pointerout',e=>{const c=e.target.closest&&e.target.closest('.rp-card,.rp-kpi,.rp-hero');if(c&&!c.contains(e.relatedTarget)){c.style.removeProperty('--mx');c.style.removeProperty('--my')}},{passive:true});

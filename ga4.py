@@ -337,8 +337,8 @@ def overlay(rep, c, per, flt, bucket, gran, tz):
         if flt.get('list'): g['scope'] = 'list'; g['note'] = "Google Analytics counts visits to each page, not to each list, so these numbers cover everyone."
 
     def pick(rows):
-        if only is None: return rows
-        keys = pages_of_sel.get(only, set())
+        # Only pages some campaign links to: the website also gets visits to other catalogues and its home page, which are not "link visits" of these messages.
+        keys = pages_of_sel.get(only, set()) if only is not None else set().union(*pages_of_sel.values())
         return [r for r in rows if any(page_matches(k, r['page']) for k in keys)]
     rows = pick(_load(c, per['from'], per['to']))
     cur = _totals(rows); g['totals'] = cur

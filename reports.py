@@ -18,7 +18,7 @@ DELIVERED = ('delivered', 'read')
 REPLY_WINDOW = timedelta(days=7)                                      # a reply within a week of the message counts for it
 PRESETS = {'today': 1, '7': 7, '14': 14, '30': 30, '60': 60, '90': 90, '180': 180, '365': 365}
 STATUS_GROUPS = {
-    'read': ('read',), 'delivered': ('delivered',), 'sent': ('accepted', 'sent'), 'failed': ('failed',),
+    'read': ('read',), 'delivered': ('delivered',), 'arrived': ('delivered', 'read'), 'sent': ('accepted', 'sent'), 'failed': ('failed',),
     'pending': ('queued', 'sending'), 'other': ('skipped', 'cancelled', 'uncertain'),
 }
 FAILED_LIKE = ('failed',)
@@ -154,6 +154,28 @@ def _rate(a, b):
     return round(a / b, 4) if b else None
 
 
+def norm_phone(p):
+    """One spelling per number (digits only, country code first), so +355 69 123 4567, 0691234567 and 355691234567 count as the same person."""
+    d = re.sub(r'\D', '', str(p or ''))
+    if d.startswith('00'): d = d[2:]
+    elif d.startswith('0'): d = '355' + d[1:]
+    elif len(d) in (8, 9) and d[:1] in ('6', '4'): d = '355' + d
+    return d
+
+
+def failed_numbers(c, flt, rows, end):
+    """The numbers that count as failed: the same number failing again in a retry is one number, and a number that a later attempt reached is no longer failed.
+    With one campaign picked, that campaign's own failed numbers (each counted once). Otherwise a number counts when its newest attempt, up to `end`, failed."""
+    if flt.get('campaign'):
+        return {norm_phone(r['phone']) for r in rows if r['status'] == 'failed'}
+    extra, args = _where({'tests': flt.get('tests')})
+    newest = {}
+    sql = ('SELECT d.phone,d.status FROM deliveries d JOIN campaigns p ON p.id=d.campaign WHERE d.created<? AND d.status IN (%s)' % ','.join('?' * len(ATTEMPTED))
+           + extra + ' ORDER BY d.created,d.id')
+    for r in c.execute(sql, [end, *ATTEMPTED] + args): newest[norm_phone(r['phone'])] = r['status']
+    return {ph for ph, st in newest.items() if st == 'failed'}
+
+
 # ---------- loading ----------
 
 def _where(flt, alias_d='d', alias_p='p'):
@@ -213,18 +235,23 @@ def load_clicks(c, rows):
     return humans, bots, links
 
 
-def _summarize(rows, replies, clicks):
-    s = {'targeted': 0, 'attempted': 0, 'delivered': 0, 'read': 0, 'replied': 0, 'failed': 0, 'pending': 0, 'skipped': 0, 'unclear': 0, 'on_the_way': 0,
+def _summarize(rows, replies, clicks, fset=None):
+    """`fset` (see failed_numbers) turns 'failed' into the count of different failed numbers; without it 'failed' is this group's own failed messages.
+    'failed_messages' is always the plain count of failed attempts."""
+    s = {'targeted': 0, 'attempted': 0, 'delivered': 0, 'read': 0, 'replied': 0, 'failed': 0, 'failed_messages': 0, 'failed_campaigns': 0, 'pending': 0, 'skipped': 0, 'unclear': 0, 'on_the_way': 0,
          'clicks': 0, 'clickers': 0}
-    people, clicker_ids = set(), set()
+    people, clicker_ids, tried, bad, bad_camps = set(), set(), set(), set(), set()
     for r in rows:
         st = r['status']
         if st == 'cancelled': continue
         s['targeted'] += 1
-        if st in ATTEMPTED: s['attempted'] += 1
+        if st in ATTEMPTED: s['attempted'] += 1; tried.add(norm_phone(r['phone']))
         if st in DELIVERED: s['delivered'] += 1; people.add(r['phone'])
         if st == 'read': s['read'] += 1
-        if st == 'failed': s['failed'] += 1
+        if st == 'failed':
+            s['failed_messages'] += 1
+            if fset is None or norm_phone(r['phone']) in fset: bad.add(norm_phone(r['phone'])); bad_camps.add(r['campaign'])
+            if fset is None: s['failed'] += 1
         elif st in ('queued', 'sending'): s['pending'] += 1
         elif st == 'skipped': s['skipped'] += 1
         elif st == 'uncertain': s['unclear'] += 1
@@ -233,10 +260,12 @@ def _summarize(rows, replies, clicks):
         n = len(clicks.get(r['id'], ()))
         if n: s['clicks'] += n; clicker_ids.add(r['id'])
     s['clickers'] = len(clicker_ids); s['people'] = len(people)
+    if fset is not None: s['failed'] = len(bad)
+    s['failed_campaigns'] = len(bad_camps)
     s['delivery_rate'] = _rate(s['delivered'], s['attempted'])
     s['read_rate'] = _rate(s['read'], s['delivered'])
     s['reply_rate'] = _rate(s['replied'], s['delivered'])
-    s['fail_rate'] = _rate(s['failed'], s['attempted'])
+    s['fail_rate'] = _rate(s['failed'], s['attempted'] if fset is None else len(tried))     # counting numbers, so it is a share of the different numbers we tried
     s['click_rate'] = _rate(s['clickers'], s['delivered'])
     return s
 
@@ -257,14 +286,15 @@ def build(c, per, flt, tz):
     rows = load_rows(c, per['start'], per['end'], flt)
     replies = reply_map(c, rows, per['start'])
     clicks, bots, links = load_clicks(c, rows)
-    cur = _summarize(rows, replies, clicks); cur['bot_hits'] = bots
+    fset = failed_numbers(c, flt, rows, per['end'])
+    cur = _summarize(rows, replies, clicks, fset); cur['bot_hits'] = bots
     prev, prev_daily = None, []
     d0, d1 = date.fromisoformat(per['from']), date.fromisoformat(per['to'])
     gran = per['granularity']
     if per.get('prev'):
         prows = load_rows(c, per['prev']['start'], per['prev']['end'], flt)
         preplies, pclicks = reply_map(c, prows, per['prev']['start']), load_clicks(c, prows)[0]
-        prev = _summarize(prows, preplies, pclicks)
+        prev = _summarize(prows, preplies, pclicks, failed_numbers(c, flt, prows, per['prev']['end']))
         # the previous period day by day, lined up with this one (day 1 against day 1, …)
         p0 = date.fromisoformat(per['prev']['from']); step = 7 if gran == 'week' else 1
         n = len(_buckets(d0, d1, gran)); start = _bucket(p0, gran)
@@ -282,6 +312,7 @@ def build(c, per, flt, tz):
     series = {b: {'date': b.isoformat(), 'attempted': 0, 'read': 0, 'delivered': 0, 'sent': 0, 'failed': 0, 'other': 0, 'replied': 0, 'clicks': 0} for b in _buckets(d0, d1, gran)}
     heat = {k: [[0] * 24 for _ in range(7)] for k in ('attempted', 'delivered', 'read', 'replied')}
     by_camp, by_list, by_reason = {}, {}, {}
+    last_fail, fail_camps = {}, {}      # per failed number: its newest failed message, and every campaign it failed in
     memberships = {}
     for m in c.execute('SELECT list_id,contact_id FROM list_members'): memberships.setdefault(m['contact_id'], []).append(m['list_id'])
     for r in rows:
@@ -290,7 +321,7 @@ def build(c, per, flt, tz):
         k = _klass(r['status'])
         if b is not None:
             if r['status'] in ATTEMPTED: b['attempted'] += 1
-            b[k if k in ('read', 'delivered', 'sent', 'failed') else 'other'] += 1
+            if k != 'failed': b[k if k in ('read', 'delivered', 'sent') else 'other'] += 1
             if r['id'] in replies: b['replied'] += 1
             b['clicks'] += len(clicks.get(r['id'], ()))
         if r['status'] in ATTEMPTED:
@@ -301,10 +332,15 @@ def build(c, per, flt, tz):
             if r['id'] in replies: heat['replied'][wd][hr] += 1
         by_camp.setdefault(r['campaign'], []).append(r)
         for lid in memberships.get(r['contact'], ()): by_list.setdefault(lid, []).append(r)
-        if r['status'] == 'failed':
-            code, title, advice = failure_info(r['error'])
-            e = by_reason.setdefault((code, title), {'code': code, 'title': title, 'advice': advice, 'count': 0, 'campaigns': set()})
-            e['count'] += 1; e['campaigns'].add(r['campaign'])
+        if r['status'] == 'failed' and norm_phone(r['phone']) in fset:
+            ph = norm_phone(r['phone']); last_fail[ph] = r; fail_camps.setdefault(ph, set()).add(r['campaign'])
+    # a number that failed in several campaigns (a retry failing again) is one failure: counted on its newest failed message
+    for ph, r in last_fail.items():
+        b = series.get(_bucket(r['ts'].astimezone(tz).date(), gran))
+        if b is not None: b['failed'] += 1
+        code, title, advice = failure_info(r['error'])
+        e = by_reason.setdefault((code, title), {'code': code, 'title': title, 'advice': advice, 'count': 0, 'campaigns': set()})
+        e['count'] += 1; e['campaigns'] |= fail_camps[ph]
     daily = [series[b] for b in sorted(series)]
     campaigns = []
     meta = {r['id']: dict(r) for r in c.execute('SELECT id,name,kind,template,tag,status,repeat,created FROM campaigns')}
@@ -316,7 +352,7 @@ def build(c, per, flt, tz):
     campaigns.sort(key=lambda x: x['last'], reverse=True)
     lists = []
     for lid, rs in by_list.items():
-        s = _summarize(rs, replies, clicks)
+        s = _summarize(rs, replies, clicks, fset)
         if s['attempted']: lists.append({'id': lid, 'name': list_names.get(lid, 'List'), **s})
     lists.sort(key=lambda x: x['attempted'], reverse=True)
     failures = sorted(({'code': v['code'], 'title': v['title'], 'advice': v['advice'], 'count': v['count'], 'campaigns': len(v['campaigns'])} for v in by_reason.values()), key=lambda x: -x['count'])
@@ -593,6 +629,22 @@ def all_rows_for_export(c, per, flt, limit=50000):
     return out
 
 
+def unique_failed_rows(rows, one_campaign=False):
+    """From all_rows_for_export (newest first): one row per failed number, its newest failed message, leaving out numbers a later attempt reached
+    (with one campaign picked, just that campaign's failed numbers)."""
+    seen, out = set(), []
+    for r in rows:
+        if r['status'] not in ATTEMPTED: continue
+        ph = norm_phone(r['phone'])
+        if one_campaign:
+            if r['status'] == 'failed' and ph not in seen: seen.add(ph); out.append(r)
+            continue
+        if ph in seen: continue
+        seen.add(ph)
+        if r['status'] == 'failed': out.append(r)
+    return out
+
+
 # ---------- audience and conversations ----------
 
 def audience(c, per, tz):
@@ -636,7 +688,7 @@ def insights(rep):
         out.append({'tone': 'good', 'text': f"“{best['name']}” was read the most: {_pct(best['read_rate'])} of delivered messages."})
     if k['failed'] and k['fail_rate'] is not None and k['fail_rate'] >= 0.05 and rep['failures']:
         top = rep['failures'][0]
-        out.append({'tone': 'warn', 'text': f"{k['failed']} messages failed ({_pct(k['fail_rate'])}). Most common reason: {top['title'][0].lower() + top['title'][1:]} ({top['count']})."})
+        out.append({'tone': 'warn', 'text': f"{k['failed']} {'number' if k['failed'] == 1 else 'numbers'} could not be reached ({_pct(k['fail_rate'])} of the numbers tried; a number that failed again in a retry is counted once). Most common reason: {top['title'][0].lower() + top['title'][1:]} ({top['count']})."})
     slots = rep['best']['slots']
     if slots:
         s = slots[0]; names = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays']

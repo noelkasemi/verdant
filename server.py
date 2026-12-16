@@ -159,6 +159,14 @@ def sender_for_phone_id(phone_id):
 
 def all_paths(): return [None] + [DB.parent / f'sender-{r["id"]}.db' for r in registry()]
 
+def webhook_values(key):
+    """Every distinct saved value of a webhook secret: the first number's, plus any a number keeps for its own Meta app."""
+    out = []
+    for p in all_paths():
+        with use_db(p): v = get_settings().get(key, '')
+        if v and v not in out: out.append(v)
+    return out
+
 def senders_overview():
     out = []
     for r in [{'id': 'main', 'name': None}] + registry():
@@ -1642,8 +1650,8 @@ class Handler(BaseHTTPRequestHandler):
         u=urlparse(self.path)
         if u.path=='/webhook':
             q=parse_qs(u.query); s=get_settings()
-            saved=s.get('verify_token',''); given=q.get('hub.verify_token',[''])[0]
-            if saved and hmac.compare_digest(given.encode(),saved.encode()) and q.get('hub.mode',[''])[0]=='subscribe':
+            given=q.get('hub.verify_token',[''])[0]
+            if given and any(hmac.compare_digest(given.encode(),x.encode()) for x in webhook_values('verify_token')) and q.get('hub.mode',[''])[0]=='subscribe':
                 log('webhook verification request accepted')
                 return self.respond(q.get('hub.challenge',[''])[0],content_type='text/plain')
             log('webhook verification request REJECTED: verify token missing or different from Settings')
@@ -1704,7 +1712,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not pic: return self.respond({'error':'Not found'},404,cache='private, max-age=300')
                 return self.respond(pic[0],content_type=pic[1],cache='private, max-age=86400')
             return self.respond({'error':'Not found'},404)
-        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png'}
+        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/dropdown.js':'dropdown.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png'}
         if u.path not in files: return self.respond({'error':'Not found'},404)
         f=ROOT/'public'/files[u.path]
         return self.respond(f.read_bytes(),content_type={'html':'text/html; charset=utf-8','js':'text/javascript; charset=utf-8','css':'text/css; charset=utf-8','woff':'font/woff','png':'image/png'}[f.suffix[1:]])
@@ -2086,19 +2094,22 @@ class Handler(BaseHTTPRequestHandler):
             with connect() as c:c.execute('UPDATE deliveries SET status=?,message_id=?,error=? WHERE id=?',(status,mid,error,delivery))
             return {'status':status,'error':error}
         elif self.path=='/api/conversations/read':
-            with connect() as c: c.execute("UPDATE messages SET seen=1 WHERE phone=? AND direction='in'",(str(p.get('phone','')),))
+            with connect() as c:
+                if p.get('all') is True:      # "Mark all as read": only Verdant's own unread badge; nothing is sent to WhatsApp or the customers
+                    n=c.execute("UPDATE messages SET seen=1 WHERE direction='in' AND seen=0").rowcount
+                    return {'ok':True,'marked':n}
+                c.execute("UPDATE messages SET seen=1 WHERE phone=? AND direction='in'",(str(p.get('phone','')),))
         elif self.path=='/api/conversations/reply': return send_reply(str(p.get('phone','')),p.get('text'))
         elif self.path=='/api/test':
             # A local rendering test; deliberately does not send a WhatsApp message.
             return {'preview':str(p.get('body','')).replace('{{1}}',str(p.get('name','Arta'))),'sent':False}
         else: raise ValueError('Unknown action')
     def webhook(self,raw):
-        s=get_settings(); secret=s.get('app_secret','')
-        signature='sha256='+hmac.new(secret.encode(),raw,hashlib.sha256).hexdigest()
-        if not secret:
+        s=get_settings(); secrets_=webhook_values('app_secret'); given_sig=self.headers.get('X-Hub-Signature-256','')
+        if not secrets_:
             log('webhook POST rejected: no Meta App Secret saved in Settings')
             return self.respond({'error':'Invalid signature'},403)
-        if not hmac.compare_digest(signature,self.headers.get('X-Hub-Signature-256','')):
+        if not any(hmac.compare_digest('sha256='+hmac.new(x.encode(),raw,hashlib.sha256).hexdigest(),given_sig) for x in secrets_):
             log('webhook POST rejected: signature does not match the saved Meta App Secret')
             return self.respond({'error':'Invalid signature'},403)
         payload=json.loads(raw)
@@ -2106,7 +2117,7 @@ class Handler(BaseHTTPRequestHandler):
             for change in entry.get('changes',[]):
                 v=change.get('value',{})
                 path,label=sender_for_phone_id(v.get('metadata',{}).get('phone_number_id'))
-                log(f"webhook received: {change.get('field','unknown field')}"+(f' ({label})' if label else ''))
+                log(f"webhook received: {change.get('field','unknown field')}"+(f' ({label})' if label else f" (main number or unknown id {v.get('metadata',{}).get('phone_number_id')})"))
                 with use_db(path), LOCK, connect() as c:
                     for st in v.get('statuses',[]):
                         status=st.get('status')
