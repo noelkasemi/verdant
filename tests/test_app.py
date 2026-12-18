@@ -2228,4 +2228,116 @@ class ClickableCardsAndCampaignPageTests(HttpTests):
         code,js,h=self.request('/dropdown.js');self.assertEqual(code,200);self.assertIn('javascript',h['Content-Type'])
         css=self.request('/style.css')[1].decode()
         for sel in ('select.dd-native','.dd-btn','.dd-menu','.modal-tpl'):self.assertIn(sel,css,sel)
-        self.assertIn('{cls:\'modal-tpl\'}',self.request('/app.js')[1].decode())
+        self.assertIn('cls:\'modal-tpl\'',self.request('/app.js')[1].decode())
+
+class MissedScheduleTests(CampaignEditTests):
+    """A scheduled campaign is only sent within a short window of its time. If the computer was off, it is marked missed and nothing is sent late."""
+    def sent(self):
+        calls=[];orig=server.graph
+        server.graph=lambda path,payload:(calls.append(payload) or {'messages':[{'id':'wamid.x'}]})
+        try:
+            for _ in range(8): server.tick()
+        finally: server.graph=orig
+        return calls
+    def ago(self,**kw): return (datetime.now(timezone.utc)-timedelta(**kw)).isoformat()
+    def row(self,cid):
+        with server.connect() as c: return dict(c.execute('SELECT * FROM campaigns WHERE id=?',(cid,)).fetchone())
+    def test_yesterdays_campaign_is_not_sent_when_the_app_starts_today(self):
+        c=self.make();self.set(c['id'],next_run=self.ago(hours=20))
+        self.assertEqual(self.sent(),[])
+        self.assertEqual(self.row(c['id'])['status'],'missed')
+        with server.connect() as k: self.assertEqual(k.execute('SELECT COUNT(*) FROM deliveries').fetchone()[0],0)
+    def test_a_campaign_a_few_minutes_late_still_goes_out(self):
+        c=self.make();self.set(c['id'],next_run=self.ago(minutes=5))
+        self.assertEqual(len(self.sent()),3);self.assertEqual(self.row(c['id'])['status'],'completed')
+    def test_the_window_edges(self):
+        self.assertFalse(server.is_missed(self.ago(minutes=14)));self.assertTrue(server.is_missed(self.ago(minutes=16)))
+    def test_a_missed_repeating_campaign_skips_to_its_next_time(self):
+        c=self.make(repeat='daily');self.set(c['id'],next_run=self.ago(hours=30))
+        self.assertEqual(self.sent(),[]);r=self.row(c['id'])
+        self.assertEqual(r['status'],'scheduled');self.assertGreater(r['next_run'],server.now())
+    def test_a_missed_campaign_can_be_rescheduled_copied_or_dismissed(self):
+        c=self.make();self.set(c['id'],next_run=self.ago(hours=20));self.sent()
+        self.assertEqual(self.campaigns()['Offer']['status'],'missed')
+        code,_=self.post('/api/campaign/update',self.form(id=c['id'],name='Offer'));self.assertEqual(code,200)
+        self.assertEqual(self.campaigns()['Offer']['status'],'scheduled')
+        self.set(c['id'],status='missed');code,_=self.post('/api/campaign/cancel',{'id':c['id']});self.assertEqual(code,200)
+        self.assertEqual(self.campaigns()['Offer']['status'],'cancelled')
+
+class CampaignScreenTests(HttpTests):
+    """The campaign page shows the whole message; the template preview is balanced and closes on an outside click."""
+    def test_what_was_sent_shows_header_footer_and_buttons_with_links(self):
+        js=self.request('/app.js')[1].decode()
+        self.assertIn('function sentMessage(c)',js);self.assertIn('${sentMessage(c)}',js)
+        for part in ("get('HEADER')","get('FOOTER')","get('BUTTONS')",'b.url','b.phone_number','cd-btns'): self.assertIn(part,js,part)
+        self.assertIn('Reschedule',js);self.assertIn("'missed'",js)
+    def test_template_preview_closes_on_outside_click_and_has_no_empty_strip(self):
+        js=self.request('/app.js')[1].decode();css=self.request('/style.css')[1].decode()
+        self.assertIn("if(opts.dismiss)el.addEventListener('mousedown',e=>{if(e.target===el)close()})",js)
+        self.assertIn("cls:'modal-tpl',dismiss:true",js);self.assertIn("if(e.key==='Escape')close()",js)
+        self.assertIn('.modal.modal-tpl{max-width:460px',css);self.assertIn('.modal-tpl .tpl-preview{display:flex;justify-content:center}',css)
+    def test_the_message_renderer_fills_a_saved_template(self):
+        node=shutil.which('node')
+        if not node: self.skipTest('node is not installed')
+        import subprocess
+        js=(Path(server.__file__).parent/'public'/'app.js').read_text(encoding='utf-8')
+        a=js.index('function sentMessage(c)');b=js.index('function campaignDetail()')
+        comps=[{'type':'HEADER','format':'TEXT','text':'Hello {{1}}'},{'type':'BODY','text':'Hi {{1}}, sale!'},{'type':'FOOTER','text':'Reply STOP'},{'type':'BUTTONS','buttons':[{'type':'URL','text':'Shop','url':'https://shop.example/x'},{'type':'PHONE_NUMBER','text':'Call','phone_number':'+355691234567'}]}]
+        c={'template':'t','language':'sq','body':'Hi {{1}}, sale!','params':json.dumps({'values':{'body':['Arta'],'header':{'text':'Arta'}},'components':comps})}
+        prog='const esc=s=>String(s??"");let remoteTemplates=[];'+js[a:b]+';console.log(sentMessage('+json.dumps(c)+'))'
+        out=subprocess.run([node,'-e',prog],capture_output=True,text=True,timeout=30).stdout
+        for want in ('Hello Arta','Hi Arta, sale!','Reply STOP','Shop','https://shop.example/x','Call','+355691234567'): self.assertIn(want,out,want)
+
+class InterruptedSendTests(MissedScheduleTests):
+    """A send that was cut off because the computer was off is stopped, never continued by itself, and a retry only reaches people not yet sent."""
+    def start(self,n=3):
+        """A campaign that has queued everyone; returns its id after one person was sent."""
+        c=self.make();self.set(c['id'],next_run=self.ago(minutes=1))
+        calls=[];orig=server.graph
+        server.graph=lambda path,payload:(calls.append(payload) or {'messages':[{'id':'wamid.%d'%len(calls)}]})
+        try:
+            server.tick()                                     # queues everyone, sends one
+        finally: server.graph=orig
+        self.assertEqual(len(calls),1);return c['id']
+    def off(self,minutes=600):
+        with server.connect() as c: c.execute('UPDATE alive SET at=?',((datetime.now(timezone.utc)-timedelta(minutes=minutes)).isoformat(),))
+    def counts(self,cid):
+        with server.connect() as c: return {r[0]:r[1] for r in c.execute('SELECT status,COUNT(*) FROM deliveries WHERE campaign=? GROUP BY status',(cid,))}
+    def run_ticks(self):
+        calls=[];orig=server.graph
+        server.graph=lambda path,payload:(calls.append(payload) or {'messages':[{'id':'wamid.r%d'%len(calls)}]})
+        try:
+            for _ in range(8): server.tick()
+        finally: server.graph=orig
+        return calls
+    def test_a_send_cut_off_by_the_pc_being_off_is_stopped_not_continued(self):
+        cid=self.start();self.off()
+        self.assertEqual(self.run_ticks(),[])                                   # nothing goes out when the PC comes back
+        self.assertEqual(self.row(cid)['status'],'interrupted')
+        k=self.counts(cid);self.assertEqual((k.get('accepted'),k.get('cancelled'),k.get('queued')),(1,2,None))
+        self.assertEqual(self.run_ticks(),[])                                   # and it stays stopped
+    def test_a_short_pause_does_not_interrupt(self):
+        cid=self.start();self.off(1)
+        self.assertEqual(len(self.run_ticks()),2);self.assertEqual(self.row(cid)['status'],'completed')
+    def test_retry_sends_only_to_people_not_yet_sent(self):
+        cid=self.start();self.off();self.run_ticks()
+        with server.connect() as c:
+            sent=[r[0] for r in c.execute("SELECT phone FROM deliveries WHERE campaign=? AND status='accepted'",(cid,))]
+            c.execute("UPDATE deliveries SET status='failed',error='boom' WHERE campaign=? AND status='cancelled' AND id=(SELECT MIN(id) FROM deliveries WHERE campaign=? AND status='cancelled')",(cid,cid))
+        code,r=self.post('/api/campaign/retry',{'id':cid});self.assertEqual((code,r['retrying']),(200,2))
+        calls=self.run_ticks();targets={'+'+p['to'] for p in calls}
+        self.assertEqual(len(calls),2);self.assertFalse(targets&set(sent))      # nobody who already got it is messaged again
+        self.assertEqual(self.row(cid)['status'],'completed')
+        with server.connect() as c: self.assertEqual(c.execute('SELECT COUNT(*) FROM deliveries WHERE campaign=?',(cid,)).fetchone()[0],3)
+    def test_retry_refuses_other_campaigns_and_empty_retries(self):
+        c=self.make();self.assertEqual(self.post('/api/campaign/retry',{'id':c['id']})[0],400)
+        cid=self.start();self.off();self.run_ticks()
+        with server.connect() as k: k.execute("UPDATE deliveries SET status='delivered' WHERE campaign=?",(cid,))
+        code,r=self.post('/api/campaign/retry',{'id':cid});self.assertEqual(code,400);self.assertIn('nothing to retry',r['error'])
+    def test_an_interrupted_campaign_can_be_dismissed(self):
+        cid=self.start();self.off();self.run_ticks()
+        self.assertEqual(self.post('/api/campaign/cancel',{'id':cid})[0],200);self.assertEqual(self.row(cid)['status'],'cancelled')
+    def test_screens_offer_retry_and_balanced_cards(self):
+        js=self.request('/app.js')[1].decode() if hasattr(self,'base') else ''
+        for part in ('function retryCampaign','data-retry-campaign','interruptedNotice','campaign/retry'): self.assertIn(part,js,part)
+        self.assertIn('align-items:start',self.request('/style.css')[1].decode().split('.cd-grid{')[1].split('}')[0])

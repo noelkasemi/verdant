@@ -88,6 +88,7 @@ def init():
         CREATE TABLE IF NOT EXISTS product_lists(id INTEGER PRIMARY KEY,name TEXT NOT NULL,thumb TEXT,items TEXT,created TEXT);
         ''')
         c.execute('CREATE TABLE IF NOT EXISTS media_cache(media TEXT PRIMARY KEY,meta_id TEXT,at REAL)')
+        c.execute('CREATE TABLE IF NOT EXISTS alive(id INTEGER PRIMARY KEY CHECK(id=1),at TEXT)')
         # Counted links: one short code per recipient and address, and every time someone opens it.
         c.executescript('''
         CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY,code TEXT UNIQUE NOT NULL,delivery INTEGER,campaign INTEGER,contact INTEGER,phone TEXT,url TEXT NOT NULL,label TEXT,created TEXT);
@@ -1150,12 +1151,59 @@ def next_occurrence(iso, repeat):
     else: return None
     return d.astimezone(timezone.utc).isoformat()
 
+# A scheduled campaign only goes out within this long after its time. If the computer was off or asleep and the time passed, it is NOT sent late.
+MISSED_GRACE = timedelta(minutes=15)
+
+def is_missed(next_run, at=None):
+    """True when a scheduled time passed more than the grace window ago."""
+    try: due = datetime.fromisoformat(next_run)
+    except (TypeError, ValueError): return False
+    return (datetime.fromisoformat(at) if at else datetime.now(timezone.utc)) - due > MISSED_GRACE
+
+# Verdant notes every few seconds that it is running. If that note is older than ALIVE_GAP when it next runs, the computer was off, asleep or
+# Verdant was closed, so a send that was part-way through is STOPPED, never carried on by itself. People not yet reached are marked unsent
+# and can be retried by hand; anyone who was already sent the message is never in that retry.
+ALIVE_GAP = timedelta(minutes=3)
+UNSENT = 'Not sent: the computer was off or Verdant was not running.'
+
+def heartbeat(c):
+    """Records that Verdant is running. True when it was not running for longer than ALIVE_GAP before now."""
+    row = c.execute('SELECT at FROM alive WHERE id=1').fetchone(); t = datetime.now(timezone.utc)
+    gap = bool(row) and t - datetime.fromisoformat(row['at']) > ALIVE_GAP
+    if not row or gap or t - datetime.fromisoformat(row['at']) > timedelta(seconds=10):
+        c.execute('INSERT OR REPLACE INTO alive(id,at) VALUES(1,?)', (t.isoformat(),))
+    return gap
+
+def interrupt_sends(c):
+    """Stops every send that was waiting to go out. One-time campaigns become Interrupted; the people left are marked unsent."""
+    for r in c.execute("SELECT DISTINCT d.campaign,p.name FROM deliveries d JOIN campaigns p ON p.id=d.campaign WHERE d.status='queued' AND p.status IN ('active','scheduled')").fetchall():
+        n = c.execute("UPDATE deliveries SET status='cancelled',error=? WHERE campaign=? AND status='queued'", (UNSENT, r['campaign'])).rowcount
+        c.execute("UPDATE campaigns SET status='interrupted' WHERE id=? AND status='active'", (r['campaign'],))
+        log(f"campaign {r['name']} was cut off while sending ({n} people not reached). It was stopped, not continued.")
+
+def retry_ids(c, campaign):
+    """Deliveries a retry may send: people never reached or whose message failed, and nobody who already has the message."""
+    done = {r[0] for r in c.execute("SELECT contact FROM deliveries WHERE campaign=? AND status NOT IN ('failed','cancelled','skipped','queued')", (campaign,))}
+    rows = c.execute("SELECT id,contact FROM deliveries WHERE campaign=? AND (status='failed' OR (status='cancelled' AND error=?))", (campaign, UNSENT)).fetchall()
+    return [r['id'] for r in rows if r['contact'] not in done]
+
 def tick():
+    with LOCK, connect() as c:
+        if heartbeat(c): interrupt_sends(c)
     s=get_settings()
     if s.get('verified')!='yes': return
     with LOCK, connect() as c:
         due=c.execute("SELECT * FROM campaigns WHERE status='scheduled' AND next_run<=?",(now(),)).fetchall()
         for p in due:
+            if is_missed(p['next_run']):
+                # Too late: never fire a schedule that was missed. A one-time campaign is marked missed so it can be rescheduled or copied;
+                # a repeating one skips this time and waits for its next one.
+                nxt=next_occurrence(p['next_run'],p['repeat'])
+                while nxt and nxt<=now(): nxt=next_occurrence(nxt,p['repeat'])
+                if nxt: c.execute('UPDATE campaigns SET next_run=? WHERE id=?',(nxt,p['id']))
+                else: c.execute("UPDATE campaigns SET status='missed' WHERE id=?",(p['id'],))
+                log(f"campaign {p['name']} was due {p['next_run']} but the app was not running; it was not sent late" + (' (next run kept)' if nxt else ' (marked missed)'))
+                continue
             contacts=audience_contacts(c,p['tag'])
             c.executemany("INSERT OR IGNORE INTO deliveries(campaign,run,contact,phone,status,created) VALUES(?,?,?,?, 'queued',?)",[(p['id'],p['next_run'],x['id'],x['phone'],now()) for x in contacts])
             nxt=next_occurrence(p['next_run'],p['repeat'])
@@ -2036,7 +2084,7 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK,connect() as c:
                 row=c.execute('SELECT id,status FROM campaigns WHERE id=?',(p.get('id'),)).fetchone()
                 if not row: raise ValueError('That campaign no longer exists.')
-                if row['status'] not in ('draft','scheduled'): raise ValueError('This campaign has already started or finished, so it can’t be edited. Copy it into a new campaign instead.')
+                if row['status'] not in ('draft','scheduled','missed'): raise ValueError('This campaign has already started or finished, so it can’t be edited. Copy it into a new campaign instead.')
                 if c.execute("SELECT 1 FROM deliveries WHERE campaign=? AND status IN ('queued','sending') LIMIT 1",(row['id'],)).fetchone(): raise ValueError('This campaign is sending right now, so it can’t be edited. Cancel it, or wait until it finishes.')
                 c.execute('UPDATE campaigns SET name=?,kind=?,body=?,template=?,language=?,tag=?,repeat=?,next_run=?,status=?,params=?,track=? WHERE id=?',(*vals[:9],vals[9],vals[10],row['id']))
             log(f'campaign edited: {vals[0]} ({vals[8]})')
@@ -2047,11 +2095,25 @@ class Handler(BaseHTTPRequestHandler):
                 if row['status']!='draft': raise ValueError('Only drafts can be deleted. Cancel a scheduled campaign instead; sent campaigns stay in your reports.')
                 c.execute('DELETE FROM campaigns WHERE id=?',(row['id'],))
             log(f"draft deleted: {row['name']}")
+        elif self.path=='/api/campaign/retry':
+            if get_settings().get('verified')!='yes': raise ValueError('Connect and verify WhatsApp in Settings first.')
+            with LOCK,connect() as c:
+                row=c.execute('SELECT id,name,status FROM campaigns WHERE id=?',(p.get('id'),)).fetchone()
+                if not row: raise ValueError('That campaign no longer exists.')
+                if row['status']!='interrupted': raise ValueError('Only a campaign that was cut off while sending can be retried.')
+                ids=retry_ids(c,row['id'])
+                if not ids: raise ValueError('Everyone has already been sent this message, so there is nothing to retry.')
+                for i in range(0,len(ids),500):
+                    chunk=ids[i:i+500]
+                    c.execute(f"UPDATE deliveries SET status='queued',error='',message_id=NULL WHERE id IN ({','.join('?'*len(chunk))})",chunk)
+                c.execute("UPDATE campaigns SET status='active' WHERE id=?",(row['id'],))
+            log(f"campaign retried for {len(ids)} people not yet sent: {row['name']}")
+            return {'ok':True,'retrying':len(ids)}
         elif self.path=='/api/campaign/cancel':
             with LOCK,connect() as c:
                 row=c.execute('SELECT id,name,status FROM campaigns WHERE id=?',(p.get('id'),)).fetchone()
                 if not row: raise ValueError('That campaign no longer exists.')
-                if row['status'] not in ('draft','scheduled','active'): raise ValueError('This campaign is already finished, so there is nothing left to cancel.')
+                if row['status'] not in ('draft','scheduled','active','missed','interrupted'): raise ValueError('This campaign is already finished, so there is nothing left to cancel.')
                 c.execute("UPDATE campaigns SET status='cancelled' WHERE id=?",(row['id'],))
                 c.execute("UPDATE deliveries SET status='cancelled' WHERE campaign=? AND status='queued'",(row['id'],))
             log(f"campaign cancelled: {row['name']}")
