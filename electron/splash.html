@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Verdant</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-app-region: drag;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #dbeadf; }
+  .stage { height: 100%; display: grid; place-items: center; padding: 22px; }
+  .card { position: relative; width: 100%; height: 100%; border-radius: 30px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: radial-gradient(520px 300px at 50% 0%, rgba(143, 207, 95, 0.3), transparent 70%), linear-gradient(160deg, #14463a, #07150f 72%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 24px 60px -10px rgba(0, 0, 0, 0.7), 0 0 80px -20px rgba(143, 207, 95, 0.5);
+    animation: in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .mark { position: relative; width: 112px; height: 112px; margin-bottom: 8px; }
+  .mark img { position: relative; width: 100%; height: 100%; animation: float 3.2s ease-in-out infinite; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.5)); }
+  .mark::before { content: ""; position: absolute; inset: -34px; border-radius: 50%; background: radial-gradient(circle, rgba(143, 207, 95, 0.5), transparent 65%); animation: breathe 3.2s ease-in-out infinite; }
+  .mark::after { content: ""; position: absolute; inset: -26px; border-radius: 50%; border: 2px solid transparent; border-top-color: rgba(216, 242, 154, 0.95); border-right-color: rgba(47, 159, 111, 0.6); animation: spin 1.6s linear infinite; }
+  h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; background: linear-gradient(100deg, #fff 20%, #d8f29a 70%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { margin: 0; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #9fcfae; }
+  .bar { position: relative; width: 168px; height: 3px; margin-top: 22px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .bar i { position: absolute; top: 0; bottom: 0; width: 45%; border-radius: 3px; background: linear-gradient(90deg, transparent, #2f9f6f, #d8f29a, transparent); animation: slide 1.35s cubic-bezier(0.5, 0, 0.5, 1) infinite; }
+  .status { margin: 10px 0 0; height: 16px; font-size: 12.5px; color: #8fb09b; transition: opacity 0.3s; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+  @keyframes float { 50% { transform: translateY(-5px); } }
+  @keyframes breathe { 50% { opacity: 0.55; transform: scale(0.92); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes slide { from { left: -45%; } to { left: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .mark img, .mark::before, .mark::after, .bar i { animation: none; } .bar i { left: 27%; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="card">
+    <div class="mark"><img src="../public/logo.svg" alt="" /></div>
+    <h1>Verdant</h1>
+    <p class="tag">WhatsApp workspace</p>
+    <div class="bar"><i></i></div>
+    <p class="status" id="status">Starting your workspace…</p>
+  </div>
+</div>
+<script>
+  const lines = ["Starting your workspace…", "Opening your local data…", "Almost there…"];
+  const el = document.getElementById("status");
+  let i = 0;
+  setInterval(() => { el.style.opacity = 0; setTimeout(() => { el.textContent = lines[Math.min(++i, lines.length - 1)]; el.style.opacity = 1; }, 300); }, 1800);
+</script>
+</body>
+</html>

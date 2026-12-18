@@ -11,6 +11,11 @@ __pycache__/
 *.pyc
 .venv/
 
+# desktop app build
+node_modules/
+build/
+release/
+
 # editor and backup copies
 *.before-*
 .vscode/
