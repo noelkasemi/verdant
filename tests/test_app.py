@@ -2418,5 +2418,5 @@ class BrandLogoTests(ApiCase):
     def test_the_real_verdant_logo_is_served_and_used(self):
         status,body=self.request('/verdant.svg')[:2]
         self.assertEqual(status,200);self.assertIn(b'<svg',body)
-        self.assertIn('/verdant.svg',self.request('/mobile.css')[1].decode())
+        self.assertIn('data:image/svg+xml',self.request('/mobile.css')[1].decode())
         self.assertIn('Verdant',self.request('/')[1].decode())

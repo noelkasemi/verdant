@@ -12,7 +12,8 @@
     };
   }
   // scrolling pill rows open with the selected one in view, not cut off at the edge
-  const center=()=>document.querySelectorAll('.app .tabs,.app .rp-tabs,.app .rp-seg').forEach(row=>{const on=row.querySelector('.active,.on');if(on&&row.scrollWidth>row.clientWidth)row.scrollLeft=on.offsetLeft-(row.clientWidth-on.offsetWidth)/2});
+  const shorten=()=>document.querySelectorAll('.camp-table .hint:not([data-n])').forEach(h=>{const m=/^(\d+) failed\./.exec(h.textContent.trim());if(m)h.dataset.n=m[1]});
+  const center=()=>{shorten();document.querySelectorAll('.contacts-main td.reply-cell:not(.m-none)').forEach(c=>{if(/^\s*(No reply yet)?\s*$/.test(c.textContent))c.classList.add('m-none')});document.querySelectorAll('.app .tabs,.app .rp-tabs,.app .rp-seg,.app .rp-pills').forEach(row=>{const on=row.querySelector('.active,.on');if(on&&row.scrollWidth>row.clientWidth)row.scrollLeft=on.offsetLeft-(row.clientWidth-on.offsetWidth)/2})};
   const host=document.getElementById('app');if(host)new MutationObserver(()=>phone.matches&&requestAnimationFrame(center)).observe(host,{childList:true,subtree:true});
   addEventListener('focusin',e=>{if(phone.matches&&typing(e.target))root.classList.add('m-kb')});
   addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))root.classList.remove('m-kb')},60));
