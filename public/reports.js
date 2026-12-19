@@ -34,7 +34,7 @@ const rpRange=p=>p.from===p.to?rpFull(p.from):(rpD(p.from).getUTCFullYear()===rp
 const rpNice=v=>{if(v<=0)return 1;const m=10**Math.floor(Math.log10(v)),n=v/m;return(n<=1?1:n<=2?2:n<=5?5:10)*m};
 const rpKeyOf=(c,k)=>k==='delivered'?c.delivered:c[k];
 const rpDaily=(d,k)=>d.daily.map(x=>k==='delivered'?x.delivered+x.read:x[k]);
-const rpAt=iso=>iso?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(iso)):'';
+const rpAt=iso=>iso?new Intl.DateTimeFormat('en-GB',{timeZone:tzName(),day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(iso)):'';
 const rpHour=h=>String(h).padStart(2,'0')+':00';
 const rpCamp=id=>state.campaigns.find(c=>c.id===id);
 function rpBadge(s){const cls=s==='failed'?'red':['queued','sending','uncertain'].includes(s)?'amber':['skipped','cancelled','sent','accepted'].includes(s)?'gray':'';return `<span class="badge ${cls}">${esc(RP_STATUS[s]||s)}</span>`}
@@ -447,8 +447,8 @@ function rpDraw(){
   const aud=$('#rp-aud');if(aud){const m={new:['New contacts','delivered'],inbound:['Messages received','replied'],left:['Opted out','clicks']};
     const s=[...rp.audVis].map(k=>({key:k,name:m[k][0],c:m[k][1],vals:d.audience.daily.map(x=>x[k])}));rpLine(aud,{labels:lab,tips:tip,series:s.length?s:[{key:'new',name:m.new[0],c:m.new[1],vals:d.audience.daily.map(x=>x.new)}],label:'Audience over time'})}
   const camp=$('#rp-camp');if(camp&&rp.camp){const t=rp.camp.timeline,pts=t.points;
-    const f=p=>t.unit==='hour'?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',weekday:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(p.at)):rpShort(p.at.slice(0,10));
-    const l=p=>t.unit==='hour'?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',hour:'2-digit',minute:'2-digit'}).format(new Date(p.at)):rpShort(p.at.slice(0,10));
+    const f=p=>t.unit==='hour'?new Intl.DateTimeFormat('en-GB',{timeZone:tzName(),weekday:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(p.at)):rpShort(p.at.slice(0,10));
+    const l=p=>t.unit==='hour'?new Intl.DateTimeFormat('en-GB',{timeZone:tzName(),hour:'2-digit',minute:'2-digit'}).format(new Date(p.at)):rpShort(p.at.slice(0,10));
     if(pts.length)rpLine(camp,{labels:pts.map(l),tips:pts.map(f),series:[['sent','Sent','sent'],['read','Read','read'],['replied','Replied','replied'],['clicks',rpLbl(),'clicks']].filter(([k])=>k!=='clicks'||(rp.camp.clicks_source!=='none'&&!t.clicks_hidden)).map(([k,n,c])=>({key:k,name:n,c,vals:pts.map(p=>p[k])})),label:'Campaign over time'});else camp.innerHTML='<div class="rp-pad">Nothing sent yet.</div>'}}
 function rpSetTab(t,status){rp.tab=t;rpPut('tab',t);rp.campId=null;rp.camp=null;if(t==='messages'){rp.msg.page=1;if(status){rp.msg.status=status}}if(t==='replies')rp.rep.page=1;rpPaint();if(t==='messages')rpLoadMsgs();if(t==='replies')rpLoadReplies()}
 function rpBind(root){

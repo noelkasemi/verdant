@@ -2345,3 +2345,62 @@ class InterruptedSendTests(MissedScheduleTests):
         js=self.request('/app.js')[1].decode() if hasattr(self,'base') else ''
         for part in ('function retryCampaign','data-retry-campaign','interruptedNotice','campaign/retry'): self.assertIn(part,js,part)
         self.assertIn('align-items:start',self.request('/style.css')[1].decode().split('.cd-grid{')[1].split('}')[0])
+
+
+
+class IntlPhoneTests(ApiCase):
+    """Settings → Phone numbers: other countries are an opt-in. Off (the default) nothing changes."""
+    def on(self,country='AL'): return self.post('/api/settings',{'intl_numbers':'yes','default_country':country})
+    def test_off_by_default_only_albanian_numbers_work_exactly_as_before(self):
+        for raw,want in (('069 123 4567','+355691234567'),('69 123 4567','+355691234567'),('00355691234567','+355691234567'),('355691234567','+355691234567')):
+            self.assertEqual(server.normalize_phone(raw),want)
+        for bad in ('+39 312 345 6789','+44 7700 900123','12345'):
+            with self.assertRaisesRegex(ValueError,'Albanian'): server.normalize_phone(bad)
+        self.assertEqual(self.post('/api/contact/add',{'phone':'+393123456789'})[0],400)
+    def test_on_accepts_international_numbers_and_keeps_the_albanian_shortcuts(self):
+        self.assertEqual(self.on()[0],200)
+        for raw,want in (('+39 312 345 6789','+393123456789'),('0039 312 345 6789','+393123456789'),('+44 7700 900123','+447700900123'),('069 123 4567','+355691234567'),('69 123 4567','+355691234567')):
+            self.assertEqual(server.normalize_phone(raw),want)
+        code,r=self.post('/api/contact/add',{'name':'Luca','phone':'+39 312 345 6789','consent':True})
+        self.assertEqual((code,r['phone']),(200,'+393123456789'))
+    def test_on_still_rejects_bad_numbers(self):
+        self.on()
+        for bad in ('+39 12','+1234567890123456','+0 123 456 7890','abc','','+355 12 345','+39 312 abc 6789'):
+            with self.assertRaises(ValueError,msg=bad): server.normalize_phone(bad)
+    def test_the_default_country_reads_local_numbers(self):
+        for iso,raw,want in (('GB','07700 900123','+447700900123'),('IT','312 345 6789','+393123456789'),('IT','3921234567','+393921234567'),('DE','0151 2345 6789','+4915123456789'),
+                             ('US','(212) 555-1234','+12125551234'),('HU','06 30 123 4567','+36301234567'),('IT','+393123456789','+393123456789')):
+            self.on(iso);self.assertEqual(server.normalize_phone(raw),want,(iso,raw))
+        self.on('GB');self.assertEqual(server.normalize_phone('+355 69 123 4567'),'+355691234567')   # an Albanian number stays Albanian
+    def test_settings_reject_unknown_countries_and_survive_in_state(self):
+        self.assertEqual(self.post('/api/settings',{'default_country':'ZZ'})[0],400)
+        self.assertEqual(self.post('/api/settings',{'intl_numbers':'maybe'})[0],400)
+        self.on('IT');st=self.get('/api/state')
+        self.assertEqual((st['settings']['intl_numbers'],st['settings']['default_country']),('yes','IT'))
+        self.assertIn(['IT','Italy','39'],st['countries'])
+    def test_the_import_follows_the_setting(self):
+        def run():
+            wb=Workbook();ws=wb.active;ws.append(['phone','name']);ws.append(['+39 312 345 6789','Luca']);ws.append(['069 123 4567','Arta']);ws.append(['nope','Bad'])
+            buf=io.BytesIO();wb.save(buf);return server.parse_import({'filename':'a.xlsx','data':base64.b64encode(buf.getvalue()).decode()})
+        off=json.dumps(run(),default=str);self.assertIn('Invalid Albanian phone number',off);self.assertEqual(off.count('Invalid'),2)
+        self.on();on=json.dumps(run(),default=str);self.assertEqual(on.count('Invalid'),1);self.assertIn('Invalid phone number',on);self.assertNotIn('Albanian',on)
+    def test_incoming_chats_never_use_the_default_country(self):
+        self.on('GB');self.assertEqual(server.chat_phone('393123456789'),'+393123456789');self.assertEqual(server.chat_phone('355691234567'),'+355691234567')
+    def test_the_settings_page_has_a_phone_numbers_section(self):
+        js=self.request('/app.js')[1].decode()
+        for part in ('settingsTab','phone-form','default_country','intl_numbers','tz-form','tzName'): self.assertIn(part,js,part)
+
+
+class GlobalWorkspaceTests(ApiCase):
+    def test_calling_codes_are_checked_against_the_real_list(self):
+        self.post('/api/settings',{'intl_numbers':'yes','default_country':'AL'})
+        for ok in ('+12125551234','+79123456789','+8613800138000','+212612345678','+971501234567','+61412345678','+5511987654321'): self.assertEqual(server.normalize_phone(ok),ok)
+        for bad in ('+999123456789','+1212555123','+7912345678','+99999999999','+2591234567890'):
+            with self.assertRaises(ValueError,msg=bad): server.normalize_phone(bad)
+    def test_the_time_zone_is_a_setting_the_server_follows(self):
+        old=server.TZ
+        try:
+            self.assertEqual(self.post('/api/settings',{'timezone':'Mars/Base'})[0],400)
+            self.assertEqual(self.post('/api/settings',{'timezone':'Asia/Dubai'})[0],200)
+            self.assertEqual(self.get('/api/state')['settings']['timezone'],'Asia/Dubai');self.assertEqual(str(server.TZ),'Asia/Dubai')
+        finally: server.set_timezone(old.key)

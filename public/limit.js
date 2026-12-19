@@ -9,8 +9,8 @@ const LIM_REASON={limit:'Daily limit hit',not_whatsapp:'Not on WhatsApp',payment
 let limBlocked=null,limSel=new Set(),limFilter='';
 
 const limFace=l=>`<svg class="lim-face" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle class="e" cx="9" cy="9.7" r="1.15"/><circle class="e" cx="15" cy="9.7" r="1.15"/><path d="${LIM_MOUTH[l]||LIM_MOUTH.green}"/></svg>`;
-const limTime=s=>s?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):'';
-const limDay=s=>{if(!s)return '';const f=x=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Tirane'}).format(x),d=new Date(s),t=new Date();return f(d)===f(t)?'today':f(d)===f(new Date(t.getTime()+864e5))?'tomorrow':new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',day:'numeric',month:'short'}).format(d)};
+const limTime=s=>s?new Intl.DateTimeFormat('en-GB',{timeZone:tzName(),hour:'2-digit',minute:'2-digit'}).format(new Date(s)):'';
+const limDay=s=>{if(!s)return '';const f=x=>new Intl.DateTimeFormat('en-CA',{timeZone:tzName()}).format(x),d=new Date(s),t=new Date();return f(d)===f(t)?'today':f(d)===f(new Date(t.getTime()+864e5))?'tomorrow':new Intl.DateTimeFormat('en-GB',{timeZone:tzName(),day:'numeric',month:'short'}).format(d)};
 const limWhen=s=>s?`${limDay(s)} ${limTime(s)}`:'';
 
 const limIn=at=>{const m=Math.max(1,Math.round((new Date(at)-Date.now())/6e4)),h=Math.floor(m/60);return h?`${h}h ${m%60}m`:`${m} min`};
@@ -64,7 +64,7 @@ function blockedBind(){$('#lim-all')?.addEventListener('change',e=>{limSel=e.tar
  document.querySelectorAll('[data-lim-pick]').forEach(b=>b.onchange=()=>{const id=+b.dataset.limPick;b.checked?limSel.add(id):limSel.delete(id);render()})}
 const limPeople=()=>{const P=limBlocked?.people||[];return limSel.size?P.filter(p=>limSel.has(p.contact_id)):P};
 function blockedMakeList(){const P=limPeople();if(!P.length)return toast('Nobody to add yet');
- modal('Make a list',`<p><b>${P.length}</b> ${P.length===1?'person':'people'} will go into a new list. Use it as the audience of your next campaign.</p>`+field('List name','name','Blocked '+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',day:'numeric',month:'short'}).format(new Date()),'text','Pick a name you will recognise.'),'Create list',async()=>{const r=await api('list/create',{name:$('.modal [name="name"]').value,contact_ids:P.map(p=>p.contact_id)});await refresh();toast(`List “${r.name}” created with ${r.added} people`)});limOutside($('.modal'))}
+ modal('Make a list',`<p><b>${P.length}</b> ${P.length===1?'person':'people'} will go into a new list. Use it as the audience of your next campaign.</p>`+field('List name','name','Blocked '+new Intl.DateTimeFormat('en-GB',{timeZone:tzName(),day:'numeric',month:'short'}).format(new Date()),'text','Pick a name you will recognise.'),'Create list',async()=>{const r=await api('list/create',{name:$('.modal [name="name"]').value,contact_ids:P.map(p=>p.contact_id)});await refresh();toast(`List “${r.name}” created with ${r.added} people`)});limOutside($('.modal'))}
 function blockedCsv(){const P=limPeople();if(!P.length)return toast('Nobody to export yet');download('blocked-by-limit-'+new Date().toISOString().slice(0,10)+'.csv',[['Name','Phone','Campaign','Last tried'],...P.map(p=>[p.name,p.phone,p.campaigns.map(c=>c.name).join('; '),p.last_at])])}
 async function blockedXlsx(){const P=limPeople();if(!P.length)return toast('Nobody to export yet');const r=await api('blocked/xlsx',{ids:limSel.size?[...limSel]:null});const bin=atob(r.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=r.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Downloaded '+r.filename)}

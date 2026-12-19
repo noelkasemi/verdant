@@ -23,6 +23,9 @@ MEDIA = DATA / 'media'
 LOCK = threading.RLock()
 CTX = threading.local()   # which sender's database this thread is working on (None = the first, main one)
 TZ = ZoneInfo('Europe/Tirane')
+def set_timezone(name):
+    global TZ
+    TZ = ZoneInfo(name)
 SESSIONS = set()
 PORT = int(os.environ.get('PORT', '8787'))
 DEFAULT_API_VERSION = 'v25.0'
@@ -125,7 +128,7 @@ def init():
         c.execute("UPDATE deliveries SET status='uncertain',error='App restarted during send. Check WhatsApp before retrying.' WHERE status='sending'")
         c.execute("UPDATE messages SET status='uncertain',error='App restarted during send. Check WhatsApp before resending.' WHERE status='sending'")
 
-SHARED_KEYS = ('token', 'app_secret', 'verify_token', 'version', 'app_id', 'public_base', 'ga4_key')
+SHARED_KEYS = ('default_country', 'intl_numbers', 'token', 'app_secret', 'verify_token', 'version', 'app_id', 'public_base', 'ga4_key')
 
 def get_settings():
     with connect() as c: s = dict(c.execute('SELECT key,value FROM settings').fetchall())
@@ -178,6 +181,9 @@ def senders_overview():
 
 def init_all():
     init()
+    with use_db(None):
+        try: set_timezone(get_settings().get('timezone') or 'Europe/Tirane')
+        except Exception: pass
     for r in registry():
         with use_db(DB.parent / f'sender-{r["id"]}.db'): init()
 
@@ -187,13 +193,65 @@ def settings_save(values):
 
 def now(): return datetime.now(timezone.utc).isoformat()
 
-def normalize_phone(value):
+# (name, calling code, trunk prefix dropped from local numbers). Used only when "Accept numbers from other countries" is on.
+COUNTRIES = {k: tuple(v.split('|')) for k, v in {
+ 'AL':'Albania|355|0','AR':'Argentina|54|0','AM':'Armenia|374|0','AU':'Australia|61|0','AT':'Austria|43|0','BD':'Bangladesh|880|0','BY':'Belarus|375|8','BE':'Belgium|32|0',
+ 'BA':'Bosnia and Herzegovina|387|0','BR':'Brazil|55|0','BG':'Bulgaria|359|0','CA':'Canada|1|','CL':'Chile|56|','CN':'China|86|0','CO':'Colombia|57|','HR':'Croatia|385|0',
+ 'CY':'Cyprus|357|','CZ':'Czechia|420|','DK':'Denmark|45|','EG':'Egypt|20|0','EE':'Estonia|372|','FI':'Finland|358|0','FR':'France|33|0','GE':'Georgia|995|0','DE':'Germany|49|0',
+ 'GR':'Greece|30|','HU':'Hungary|36|06','IS':'Iceland|354|','IN':'India|91|0','ID':'Indonesia|62|0','IE':'Ireland|353|0','IL':'Israel|972|0','IT':'Italy|39|','JP':'Japan|81|0',
+ 'KE':'Kenya|254|0','XK':'Kosovo|383|0','KW':'Kuwait|965|','LV':'Latvia|371|','LT':'Lithuania|370|8','LU':'Luxembourg|352|','MY':'Malaysia|60|0','MT':'Malta|356|','MX':'Mexico|52|',
+ 'MD':'Moldova|373|0','ME':'Montenegro|382|0','MA':'Morocco|212|0','NL':'Netherlands|31|0','NZ':'New Zealand|64|0','NG':'Nigeria|234|0','MK':'North Macedonia|389|0','NO':'Norway|47|',
+ 'PK':'Pakistan|92|0','PE':'Peru|51|','PH':'Philippines|63|0','PL':'Poland|48|','PT':'Portugal|351|','QA':'Qatar|974|','RO':'Romania|40|0','RU':'Russia|7|8','SA':'Saudi Arabia|966|0',
+ 'RS':'Serbia|381|0','SG':'Singapore|65|','SK':'Slovakia|421|0','SI':'Slovenia|386|0','ZA':'South Africa|27|0','KR':'South Korea|82|0','ES':'Spain|34|','SE':'Sweden|46|0',
+ 'AZ':'Azerbaijan|994|0','KZ':'Kazakhstan|7|8','UZ':'Uzbekistan|998|8','NP':'Nepal|977|0','LK':'Sri Lanka|94|0','TW':'Taiwan|886|0','HK':'Hong Kong|852|','MO':'Macao|853|',
+ 'KH':'Cambodia|855|0','JO':'Jordan|962|0','LB':'Lebanon|961|0','IQ':'Iraq|964|0','IR':'Iran|98|0','OM':'Oman|968|','BH':'Bahrain|973|','TN':'Tunisia|216|','DZ':'Algeria|213|0','LY':'Libya|218|0',
+ 'GH':'Ghana|233|0','SN':'Senegal|221|','CI':'Ivory Coast|225|','CM':'Cameroon|237|','ET':'Ethiopia|251|0','TZ':'Tanzania|255|0','UG':'Uganda|256|0','ZM':'Zambia|260|0','ZW':'Zimbabwe|263|0',
+ 'AO':'Angola|244|','MZ':'Mozambique|258|','EC':'Ecuador|593|0','VE':'Venezuela|58|0','UY':'Uruguay|598|0','PY':'Paraguay|595|0','BO':'Bolivia|591|0','CR':'Costa Rica|506|','PA':'Panama|507|',
+ 'GT':'Guatemala|502|','DO':'Dominican Republic|1|','JM':'Jamaica|1|','LI':'Liechtenstein|423|','MC':'Monaco|377|','AD':'Andorra|376|','SM':'San Marino|378|','MU':'Mauritius|230|','SY':'Syria|963|0',
+ 'AF':'Afghanistan|93|0','MM':'Myanmar|95|0','LA':'Laos|856|0','MN':'Mongolia|976|0','KG':'Kyrgyzstan|996|0','TJ':'Tajikistan|992|8','TM':'Turkmenistan|993|8','RW':'Rwanda|250|','SD':'Sudan|249|0',
+ 'CH':'Switzerland|41|0','TH':'Thailand|66|0','TR':'Turkey|90|0','UA':'Ukraine|380|0','AE':'United Arab Emirates|971|0','GB':'United Kingdom|44|0','US':'United States|1|','VN':'Vietnam|84|0',
+}.items()}
+def _codes():
+    one, two, three = {'1','7'}, set(), set()
+    two |= {str(n) for n in (20,27,30,31,32,33,34,36,39,40,41,43,44,45,46,47,48,49,51,52,53,54,55,56,57,58,60,61,62,63,64,65,66,81,82,84,86,90,91,92,93,94,95,98)}
+    for a,b in ((211,213),(216,216),(218,218),(220,258),(260,269),(290,291),(297,299),(350,359),(370,383),(385,389),(420,421),(423,423),(500,509),(590,599),(670,670),(672,683),(685,692),(850,850),(852,853),(855,856),(880,880),(886,886),(960,968),(970,977),(992,996),(998,998)):
+        three |= {str(n) for n in range(a,b+1)}
+    return one, two, three
+_CC1, _CC2, _CC3 = _codes()
+def valid_calling_code(digits):
+    """True when the digits begin with a real country calling code (ITU list). +1 and +7 numbers are always 11 digits."""
+    if digits[:1] in _CC1: return len(digits) == 11
+    return digits[:2] in _CC2 or digits[:3] in _CC3
+
+ALBANIAN = re.compile(r'\+355[2-9]\d{7,8}')
+
+def phone_rules(s=None):
+    """None = the original Albanian-only behaviour (the default). Otherwise (calling code, trunk prefix, ISO) of the chosen default country."""
+    s = s if s is not None else get_settings()
+    if s.get('intl_numbers') != 'yes': return None
+    iso = s.get('default_country') if s.get('default_country') in COUNTRIES else 'AL'
+    return (COUNTRIES[iso][1], COUNTRIES[iso][2], iso)
+
+_AUTO = object()
+def normalize_phone(value, rules=_AUTO):
+    """Return the number as +E.164. `rules` comes from phone_rules(); pass None for the original Albanian-only rules."""
+    if rules is _AUTO: rules = phone_rules()
     p = re.sub(r'[\s().-]', '', str(value or '').strip().lstrip("'"))
     if p.startswith('00'): p = '+' + p[2:]
-    if p.startswith('0'): p = '+355' + p[1:]
-    elif p.startswith('355'): p = '+' + p
-    elif p.startswith(('6','4')) and len(p) in (8,9): p = '+355' + p
-    if not re.fullmatch(r'\+355[2-9]\d{7,8}', p): raise ValueError('Use a valid Albanian +355 phone number.')
+    if rules is None or rules[2] == 'AL':
+        if p.startswith('0'): p = '+355' + p[1:]
+        elif p.startswith('355'): p = '+' + p
+        elif p.startswith(('6','4')) and len(p) in (8,9): p = '+355' + p
+    elif not p.startswith('+') and p.isdigit():
+        cc, trunk, _ = rules
+        if trunk and p.startswith(trunk): p = '+' + cc + p[len(trunk):]
+        elif p.startswith(cc) and len(p) >= 11: p = '+' + p  # shortcut: a long bare number that begins with the country code is taken as already complete; 10-digit ones (some Italian mobiles start 39) get the code added
+        else: p = '+' + cc + p
+    if rules is None:
+        if not ALBANIAN.fullmatch(p): raise ValueError('Use a valid Albanian +355 phone number.')
+    elif p.startswith('+355'):
+        if not ALBANIAN.fullmatch(p): raise ValueError('That is not a valid Albanian +355 phone number.')
+    elif not (re.fullmatch(r'\+[1-9]\d{7,14}', p) and valid_calling_code(p[1:])): raise ValueError('Use a valid phone number with country code, for example +39 312 345 6789.')
     return p
 
 def parse_import(payload):
@@ -218,6 +276,7 @@ def parse_import(payload):
     if len(records)>10000: raise ValueError('Import up to 10,000 rows per file.')
     if records and 'phone' not in records[0]: raise ValueError('The file needs a phone column. Optional columns: name, group, consent.')
     seen = {}
+    rules = phone_rules()
     with connect() as c:
         saved = {r['phone']:r for r in c.execute('SELECT phone,name,consent,unsubscribed FROM contacts')}
     existing = {ph:contact_status(r) for ph,r in saved.items()}
@@ -229,9 +288,9 @@ def parse_import(payload):
             if n and _plain(n) not in [_plain(x) for x in names]: names.append(n)
         return names
     for i,r in enumerate(records,2):
-        try: phone = normalize_phone(r.get('phone'))
+        try: phone = normalize_phone(r.get('phone'), rules)
         except ValueError:
-            issues.append({'row':i,'reason':'Invalid Albanian phone number'}); continue
+            issues.append({'row':i,'reason':'Invalid phone number' if rules else 'Invalid Albanian phone number'}); continue
         if phone in seen or (phone in existing and existing[phone] != 'pending'):
             duplicates += 1
             in_file = phone in seen
@@ -1042,7 +1101,7 @@ def message_text(m):
     return f'[{t} message]'
 
 def chat_phone(raw):
-    try: return normalize_phone(raw)
+    try: return normalize_phone(raw, None)  # numbers from WhatsApp always arrive with their country code, so the default country must not apply
     except ValueError: return '+' + re.sub(r'\D', '', str(raw))
 
 def window_state(phone):
@@ -1720,6 +1779,8 @@ class Handler(BaseHTTPRequestHandler):
                     for x in data['contacts']: x['lists']=sorted(memberships.get(x['id'],[]))
                 data['settings']={k:v for k,v in s.items() if k not in ('token','app_secret','verify_token','password','salt','ga4_key')}
                 data['unread']=unread_count(); data['senders']=senders_overview()
+                with use_db(None): data['settings']['timezone']=get_settings().get('timezone') or 'Europe/Tirane'
+                data['countries']=[[k,v[0],v[1]] for k,v in sorted(COUNTRIES.items(),key=lambda kv:kv[1][0])]
                 data['settings']['has_token']=bool(s.get('token')); data['settings']['has_ga4_key']=bool(s.get('ga4_key'))
                 with connect() as c: data['settings']['catalog_count']=c.execute('SELECT COUNT(*) FROM catalog_items').fetchone()[0]
                 data['settings']['has_webhook']=bool(s.get('app_secret') and s.get('verify_token'))
@@ -1760,7 +1821,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not pic: return self.respond({'error':'Not found'},404,cache='private, max-age=300')
                 return self.respond(pic[0],content_type=pic[1],cache='private, max-age=86400')
             return self.respond({'error':'Not found'},404)
-        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/dropdown.js':'dropdown.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png','/logo.svg':'logo.svg','/onboarding.js':'onboarding.js','/onboarding.css':'onboarding.css'}
+        files={'/':'index.html','/app.js':'app.js','/reports.js':'reports.js','/limit.js':'limit.js','/dropdown.js':'dropdown.js','/style.css':'style.css','/theme.js':'theme.js','/pink.js':'pink.js','/birthday.js':'birthday.js','/birthday.css':'birthday.css','/mobile.css':'mobile.css','/mobile.js':'mobile.js','/fonts/pink-regular.woff':'fonts/pink-Regular.woff','/fonts/pink-medium.woff':'fonts/pink-Medium.woff','/fonts/pink-bold.woff':'fonts/pink-Bold.woff','/cursors/pink-paw.png':'cursors/pink-paw.png','/cursors/pink-paw-2x.png':'cursors/pink-paw-2x.png','/cursors/pink-paw-hover.png':'cursors/pink-paw-hover.png','/cursors/pink-paw-hover-2x.png':'cursors/pink-paw-hover-2x.png','/logo.svg':'logo.svg','/onboarding.js':'onboarding.js','/onboarding.css':'onboarding.css'}
         if u.path not in files: return self.respond({'error':'Not found'},404)
         f=ROOT/'public'/files[u.path]
         return self.respond(f.read_bytes(),content_type={'html':'text/html; charset=utf-8','js':'text/javascript; charset=utf-8','css':'text/css; charset=utf-8','woff':'font/woff','png':'image/png','svg':'image/svg+xml'}[f.suffix[1:]])
@@ -2026,7 +2087,13 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path=='/api/report/ga4/disconnect':
             ga4_disconnect(); return self.respond(ga4_state())
         elif self.path=='/api/settings':
-            allowed=('phone_id','waba','version','token','app_secret','verify_token','business_name','app_id','public_base')
+            allowed=('phone_id','waba','version','token','app_secret','verify_token','business_name','app_id','public_base','default_country','intl_numbers')
+            if p.get('timezone'):
+                try: ZoneInfo(str(p['timezone']))
+                except Exception: raise ValueError('Choose a time zone from the list.')
+                with use_db(None): settings_save({'timezone':str(p['timezone'])})
+                set_timezone(str(p['timezone']))
+            if p.get('intl_numbers') not in (None,'yes','no') or p.get('default_country','AL') not in COUNTRIES: raise ValueError('Choose a country from the list.')
             updates={k:str(p[k]).strip() for k in allowed if k in p and (p[k] or k in ('business_name','public_base'))}
             if 'public_base' in updates: updates['public_base']=clean_public_base(updates['public_base'])
             for key in ('phone_id','waba','app_id'):
