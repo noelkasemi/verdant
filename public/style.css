@@ -1615,7 +1615,7 @@ button.cd-stat:hover{border-color:var(--k);transform:translateY(-1px)}
 @media(max-width:560px){.cd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ============ template preview window ============ */
-.modal.modal-tpl{max-width:560px;padding:26px 26px 22px}
+.modal.modal-tpl{max-width:460px;padding:26px 24px 22px}
 .modal-tpl h2{font-size:calc(15px*var(--ts));line-height:1.35;margin:0 0 12px;font-weight:700;overflow-wrap:anywhere}
 .modal-tpl .tpl-meta{gap:8px;margin-bottom:2px}
 .modal-tpl .tpl-meta .badge{border-radius:999px;padding:5px 11px}

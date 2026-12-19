@@ -429,7 +429,9 @@ class ListTests(ConversationTests):
         finally: server.templates=original
     def test_the_audience_only_changes_when_the_list_changes(self):
         a=self.person('Arta','+355690000001');b=self.person('Besa','+355690000002');lid=self.post('/api/list/create',{'name':'L','contact_ids':[a]})[1]['id']
-        names=lambda:[r['name'] for r in server.audience_contacts(server.connect(),'list:%d'%lid)]
+        def names():
+            with server.connect() as db:
+                return [r['name'] for r in server.audience_contacts(db,'list:%d'%lid)]
         self.assertEqual(names(),['Arta']);self.post('/api/list/add',{'id':lid,'contact_ids':[b]});self.assertEqual(sorted(names()),['Arta','Besa'])
         self.post('/api/contact/status',{'id':b,'status':'opted_out'});self.assertEqual(names(),['Arta'])
     def test_new_people_who_write_in_can_join_a_list_automatically(self):
@@ -1940,8 +1942,10 @@ class MetaClicksTests(ReportsSeed,ApiCase):
         app=self.request('/app.js')[1].decode()
         for gone in ('trackOption','data-trackurl','public_base','Count link clicks'): self.assertNotIn(gone,app,gone)
         js=self.request('/reports.js')[1].decode()
-        for f in ('function rpClicks','function rpEnableClicks','Turn on for this number','report/clicks/enable'): self.assertIn(f,js,f)
-        self.assertIn('can’t be switched off again',js)                                                                     # the irreversible step is explained before it is taken
+        # Reports now connects GA4. No control should enable the old irreversible switch.
+        for f in ('function rpClicks','function rpGa4Connect','report/ga4/connect','report/ga4/disconnect'):
+            self.assertIn(f,js,f)
+        self.assertNotIn('report/clicks/enable',js)
     # ---- the analytics switch lives on the WhatsApp Account, not the Messaging Account Verdant has saved ----
     def test_the_switch_goes_to_the_whatsapp_account_that_lists_the_number_and_that_account_is_remembered(self):
         self.seed();server.INSIGHTS_NODE_HINTS={'555':['9001','9002']};fake=FakeMeta(self.day(),refuse={'999'},members={'9001':['555']});server.graph=fake
