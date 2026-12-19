@@ -2404,3 +2404,11 @@ class GlobalWorkspaceTests(ApiCase):
             self.assertEqual(self.post('/api/settings',{'timezone':'Asia/Dubai'})[0],200)
             self.assertEqual(self.get('/api/state')['settings']['timezone'],'Asia/Dubai');self.assertEqual(str(server.TZ),'Asia/Dubai')
         finally: server.set_timezone(old.key)
+
+
+class MobileLayerTests(ApiCase):
+    def test_the_phone_layer_is_served_and_pickers_become_sheets(self):
+        css=self.request('/mobile.css')[1].decode();js=self.request('/mobile.js')[1].decode();dd=self.request('/dropdown.js')[1].decode()
+        for part in ('.dd-sheet','.mobile-dock','.camp-table tr','.contacts-main tbody tr','.mobile-records'): self.assertIn(part,css,part)
+        self.assertIn('m-kb',js);self.assertIn('dd-sheet',dd)
+        self.assertIn('/mobile.css',self.request('/')[1].decode())
