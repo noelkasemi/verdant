@@ -557,7 +557,7 @@ function catalogPanel(){const s=state.settings,n=+s.catalog_count||0,imp=s.catal
 
 async function boot(){try{const session=await api('session');if(!session.authenticated){$('#app').innerHTML=`<div class="login"><section class="login-art">${brand()}<h1>Good messages.<br>Great connections.</h1><p>Your own space to bring customers closer. Plan thoughtful WhatsApp campaigns, beautifully and simply.</p></section><section class="login-form"><div class="login-box"><div class="eyebrow" style="color:#80966e">YOUR LOCAL WORKSPACE</div><h1 style="margin-top:18px">${session.setup?'Make yourself at home.':'Welcome back.'}</h1><p>${session.setup?'Choose a password to protect your contacts and campaigns.':'Sign in to your personal WhatsApp workspace.'}</p><form id="login-form">${field('Workspace password','password','','password',session.setup?'Use at least 12 characters. This password stays on your computer.':'Enter the password you chose for this workspace.')}<button class="btn">${session.setup?'Create my workspace':'Open workspace'} ${icon('arrow')}</button><div class="error-text" id="login-error"></div></form><p class="hint">No subscription. No team setup. Just your business.</p></div></section></div>`;$('#login-form').onsubmit=async e=>{e.preventDefault();try{await api('login',{password:new FormData(e.target).get('password')});await refresh();render();loadUsage();if(!usageTimer)usageTimer=setInterval(loadUsage,300000)}catch(err){$('#login-error').textContent=err.message}}}else{await refresh();if(sender!=='main'&&!state.senders.some(x=>x.id===sender)){sender='main';await refresh()}render();loadUsage();if(!usageTimer)usageTimer=setInterval(loadUsage,300000)}}catch(e){$('#app').textContent='Unable to reach the local server. Restart the app and refresh.'}}
 boot();
-setInterval(async()=>{if(['dashboard','campaigns'].includes(page)&&$('.app')&&!$('.modal-backdrop')&&!$('.mobile-sheet')&&(!phoneUI.screen.matches||!document.hidden)&&!$('#search')?.matches(':focus')){try{await refresh();render()}catch{}}},15000);
+setInterval(async()=>{if(['dashboard','campaigns'].includes(page)&&$('.app')&&!$('.modal-backdrop')&&!$('.mobile-sheet,.m-options,.dd-sheet:not([hidden])')&&(!phoneUI.screen.matches||!document.hidden)&&!$('#search')?.matches(':focus')){try{await refresh();render()}catch{}}},15000);
 setInterval(()=>{if(page==='conversations'&&$('.app')&&!$('.modal-backdrop')&&(!phoneUI.screen.matches||!document.hidden))loadConversations()},5000);
 setInterval(async()=>{if(page!=='conversations'&&$('.app')&&(!phoneUI.screen.matches||!document.hidden)){try{const r=await api('conversations?light=1');state.unread=r.unread;state.senders=r.senders||state.senders;updateBadge();updateSwitcher()}catch{}}},10000);
 
@@ -580,7 +580,7 @@ const phoneUI = (() => {
     $('.app').append(sheet);
     sheet.append(sidebar);
     const status = $('.topbar .badge').cloneNode(true);
-    status.onclick = () => go('settings');
+    status.onclick = () => {settingsTab='connection'; go('settings')};
     sidebar.querySelector('.account').after(status);
     function dismiss() {
       status.remove();
@@ -604,6 +604,7 @@ const phoneUI = (() => {
       (k==='more'?'<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" style="stroke-width:3.4"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01"/></svg></span>':icon(k==='conversations'?'message':k))+
       label+'</button>').join(''));
     nav.setAttribute('aria-label','Workspace navigation');
+    nav.setAttribute('data-nopink','');
     nav.onclick = e => {
       const target = e.target.closest('button')?.dataset.dock;
       if (target === 'more') more();

@@ -1,6 +1,6 @@
 /* Phone layer: a calmer top bar, roomy bottom dock, card layouts instead of tables, bottom-sheet pickers, motion.
    Loads after style.css; everything here is phone-only except the country switch at the end. */
-@media (max-width:820px){
+@media (max-width:820px), (pointer:coarse) and (max-width:960px) and (max-height:540px){
   :root{--dock:calc(64px + var(--safe));--gap:16px;--bd:color-mix(in srgb,var(--ink) 24%,transparent)}
   html{-webkit-tap-highlight-color:transparent}
   body{-webkit-font-smoothing:antialiased}
@@ -13,25 +13,6 @@
   .app :is(.btn,.tab,.choice,.text-btn):active:not(:disabled){transform:scale(.97)}
   .app .row-link:active,.app .conv:active{background:color-mix(in srgb,var(--green) 8%,var(--white))}
 
-  /* ---------- top bar: logo, sending limit, theme on one line; "Sending as" gets its own full-width row ---------- */
-  .app .topbar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
-    height:auto;min-height:0;padding:calc(12px + env(safe-area-inset-top)) var(--right) 12px var(--left);
-    position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);
-    -webkit-backdrop-filter:saturate(1.3) blur(14px);backdrop-filter:saturate(1.3) blur(14px);border-bottom:1px solid var(--line)}
-  .app .topbar:has(.switch){position:static}
-  .topbar .crumb{display:none}
-  .topbar .brand{display:flex!important;grid-column:1;grid-row:1;margin:0}
-  .topbar .brand>div{display:none}
-  .topbar .top-right{display:contents}
-  .topbar .lim-chip{grid-column:2;grid-row:1;justify-self:start;margin:0;min-height:48px;padding:5px 14px 5px 6px;border-radius:16px;gap:10px}
-  .topbar .lim-chip .lim-mid{display:none}
-  .topbar .lim-chip .lim-n{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
-  .topbar .lim-chip .lim-n small{display:block;font-size:max(11px,calc(11px*var(--ts)));opacity:.8}
-  .topbar .theme-toggle{grid-column:3;grid-row:1;width:48px;height:48px;border-radius:14px}
-  .topbar .switch{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:12px;width:100%;margin:0;height:52px;padding:0 6px 0 16px;border:1px solid var(--line);border-radius:16px;background:var(--white)}
-  .topbar .switch>span{display:block;flex:none;font-size:max(12px,calc(12px*var(--ts)));color:var(--muted);font-weight:500}
-  .topbar .switch .dd-btn,.topbar .switch select{flex:1;min-width:0;width:auto;height:44px;border:0!important;background:transparent!important;box-shadow:none;justify-content:space-between;font-weight:650;color:var(--ink);padding:0 10px}
-
   /* ---------- page headings and button rows: air between things ---------- */
   .app .heading{display:flex;flex-direction:column;align-items:stretch;gap:14px;margin-bottom:20px}
   .app .heading h1{margin:0 0 6px}
@@ -42,18 +23,19 @@
   .app .panel{border-radius:18px}
   .app .metrics{gap:12px;margin-bottom:var(--gap)}
 
-  /* ---------- bottom dock: five calm slots, the active one gets a pill behind its icon ---------- */
-  .mobile-dock{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;height:var(--dock);padding:8px 8px calc(8px + var(--safe));
-    background:color-mix(in srgb,var(--white) 92%,transparent)!important;-webkit-backdrop-filter:saturate(1.3) blur(16px);backdrop-filter:saturate(1.3) blur(16px);
-    border-top:1px solid var(--line);transition:transform .22s ease}
-  .mobile-dock button{gap:5px;padding:2px 0;justify-content:flex-start;background:none!important;border-radius:14px;font-size:max(11px,calc(11px*var(--ts)));font-weight:600;letter-spacing:.01em}
-  .mobile-dock button .icon{display:grid;place-items:center;width:58px;height:32px;border-radius:16px;transition:background-color .2s,transform .2s}
-  .mobile-dock button .icon svg{width:23px;height:23px}
+  /* Keep the bottom bar stable as badges and page content change. */
+  .mobile-dock{grid-template-columns:1fr 1fr 1.24fr 1.1fr 1fr;gap:2px;height:var(--dock);
+    padding:6px max(6px,env(safe-area-inset-right)) calc(4px + var(--safe)) max(6px,env(safe-area-inset-left));
+    background:var(--white);border-top:1px solid var(--line);align-items:center}
+  .app .mobile-dock button{padding:0;height:100%;background:none;line-height:1.3;gap:1px;
+    font-weight:600;letter-spacing:0;white-space:nowrap;font-size:clamp(11px,calc(11px * var(--ts)),3.15vw)}
+  .app .mobile-dock button[aria-current]{font-weight:750}
+  .app .mobile-dock button:not([aria-current]){color:var(--quiet)}
+  .mobile-dock button .icon{display:grid;place-items:center;width:56px;max-width:100%;height:30px;border-radius:16px;transition:background-color .16s ease}
+  .mobile-dock button .icon svg{width:22px;height:22px;stroke-width:1.7}
   .mobile-dock button[aria-current] .icon{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-  .mobile-dock button:active .icon{transform:scale(.92)}
-  .mobile-dock .nav-badge{top:0;left:calc(50% + 8px);min-width:18px;text-align:center}
-  .m-kb .mobile-dock{transform:translateY(110%)}
-  .m-kb .content{padding-bottom:24px!important}
+  .mobile-dock .nav-badge{top:2px;left:calc(50% + 6px);min-width:18px;text-align:center}
+  .mobile-typing .mobile-dock,.m-kb .mobile-dock{display:none}
 
   /* ---------- bottom-sheet pickers (replaces the plain system list) ---------- */
   .dd-scrim{position:fixed;inset:0;z-index:59;background:rgba(8,18,13,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);animation:m-fade .2s ease}
@@ -65,53 +47,6 @@
   .dd-sheet .combo-opt+.combo-opt{margin-top:2px}
   .dd-sheet .dd-group{padding:14px 16px 6px;font-size:max(12px,calc(12px*var(--ts)));letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
   .app .dd-btn{min-height:48px;border-radius:14px}
-
-  /* ---------- campaign lists (home + campaigns): a table row becomes a card ---------- */
-  .app .camp-table,.app .camp-table tbody{display:block;width:100%}
-  .app .camp-table thead{display:none}
-  .app .table-wrap:has(.camp-table){padding:0 12px 12px;overflow:visible}
-  .app .camp-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title title" "status score" "when when" "acts acts";gap:12px 14px;
-    padding:16px;margin:0 0 12px;border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--ink) 3%,var(--white))}
-  .app .camp-table tr:last-child{margin-bottom:0}
-  .app .camp-table td{display:block;padding:0;border:0;min-width:0}
-  .app .camp-table td.title-cell{grid-area:title;font-size:max(16px,calc(16px*var(--ts)));font-weight:650;line-height:1.3;min-width:0}
-  .app .camp-table td.title-cell small{display:block;margin-top:6px;font-size:max(13px,calc(13px*var(--ts)));font-weight:400;color:var(--muted)}
-  .app .camp-table td.title-cell .m-only{display:none}
-  .app .camp-table td:nth-child(2){grid-area:status;align-self:center;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left;gap:6px 10px}
-  .app .camp-table td.col-score{grid-area:score;justify-self:end;align-self:center}
-  .app .camp-table td.when-cell{grid-area:when;padding-top:12px;border-top:1px solid var(--line);font-size:max(13px,calc(13px*var(--ts)));color:var(--muted)}
-  .app .camp-table td.when-cell .sub{display:inline;margin:0 0 0 8px}
-  .app .camp-table td.row-actions{grid-area:acts}
-  .app .camp-table td.row-actions .act-wrap{display:flex;gap:10px}
-  .app .camp-table td.row-actions .act-wrap>*{flex:1}
-  .app .camp-table td.row-actions .text-btn{display:none}
-  .app .camp-table td.row-actions:not(:has(button:not(.text-btn))){display:none}
-
-  .mobile-dock button>svg{width:23px;height:23px;margin:4.5px 0;fill:none}
-  .app .tabs{margin-bottom:16px;scrollbar-width:none;gap:6px}
-  .app .tabs::-webkit-scrollbar{display:none}
-  .app .tabs .tab{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px}
-
-  /* ---------- contacts: tick, name + phone, status; lists and the action on a second line ---------- */
-  .contacts-main table,.contacts-main tbody{display:block;width:100%}
-  .contacts-main thead{display:none}
-  .contacts-main tbody tr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"sel title status" "sel lists acts";align-items:center;gap:8px 12px;padding:16px 16px;border-bottom:1px solid var(--line)}
-  .contacts-main tbody tr:last-child{border-bottom:0}
-  .contacts-main tbody td{display:block;padding:0;border:0;min-width:0}
-  .contacts-main td.sel-col{grid-area:sel;align-self:start;padding-top:2px}
-  .contacts-main td.sel-col input{width:26px;height:26px}
-  .contacts-main td.title-cell{grid-area:title;font-size:max(16px,calc(16px*var(--ts)));font-weight:650;line-height:1.25;overflow-wrap:anywhere}
-  .contacts-main td.title-cell small{display:block;margin-top:4px;font-size:max(13px,calc(13px*var(--ts)));font-weight:400;color:var(--muted)}
-  .contacts-main td.lists-cell{grid-area:lists;display:flex;flex-wrap:wrap;gap:6px;align-self:center}
-  .contacts-main td:has(>.badge){grid-area:status;justify-self:end;align-self:start}
-  .contacts-main td.row-actions{grid-area:acts;justify-self:end}
-  .contacts-main td.row-actions .act-wrap{display:flex;gap:8px}
-  .contacts-main td.row-actions .chip-btn{min-height:40px;padding:0 16px;border-radius:12px;font-size:max(13px,calc(13px*var(--ts)))}
-
-  /* ---------- thread header ---------- */
-  .app .thread-head .head-right{width:100%;flex-wrap:nowrap;overflow-x:auto;gap:8px;scrollbar-width:none;padding:2px 0}
-  .app .thread-head .head-right::-webkit-scrollbar{display:none}
-  .app .thread-head .head-right>*{flex:none;min-height:38px;display:inline-flex;align-items:center}
 
   /* ---------- every other table (reports, messages, replies, history): compact cards, fields flow side by side ---------- */
   .app .mobile-records thead tr{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 0 12px}
@@ -131,11 +66,6 @@
   .app .mobile-records tbody td:empty{display:none}
   /* campaign page header */
   .app .cd-head{display:flex;flex-direction:column;gap:16px;margin-bottom:20px}
-  .app .cd-acts{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
-  .app .cd-acts .badge{justify-self:start}
-  .app .cd-acts .btn{min-height:48px}
-  .app .cd-acts .btn:last-child{grid-column:1/-1}
-
   .app .cd-acts{width:100%;align-self:stretch}
 
   /* ---------- "More" sheet ---------- */
@@ -170,10 +100,6 @@
 
   /* ---------- settings: three equal tabs, no leftover shortcut chip ---------- */
   .app .mobile-links{display:none!important}
-  .app .tabs:has([data-set-tab]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin-bottom:var(--gap);background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:16px;overflow:visible}
-  .app .tabs:has([data-set-tab]) .tab{justify-content:center;text-align:center;padding:0 4px;font-size:max(13px,calc(13px*var(--ts)));line-height:1.2;border-radius:12px;min-height:46px}
-  .app .tabs:has([data-set-tab]) .tab.active{background:var(--white);box-shadow:0 1px 6px #0003}
-
   /* ---------- form fields you can actually see, with room between them ---------- */
   .app :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea),.app .dd-btn{background:color-mix(in srgb,var(--ink) 5%,var(--white));border:1px solid color-mix(in srgb,var(--ink) 18%,var(--white));border-radius:14px}
   .app .field{margin-bottom:22px}
@@ -189,7 +115,6 @@
   .app .sender-row .hint{flex:1;margin:0}
   .app .sender-row .btn{min-height:44px}
 
-  /* =================== design pass 2: one system for buttons, tabs, cards =================== */
   .app :focus:not(:focus-visible){outline:none}
   /* buttons: every button looks like one (filled, or clearly outlined) and is at least 48px tall */
   :is(.app,.modal-backdrop) .btn{min-height:48px;padding:0 20px;border-radius:14px;font-size:max(14px,calc(14px*var(--ts)));font-weight:650}
@@ -202,44 +127,6 @@
   :is(.app,.modal-backdrop) .text-btn{min-height:44px;padding:0 6px;display:inline-flex;align-items:center;gap:6px}
   :is(.app,.modal-backdrop) .rp-help{width:32px;height:32px;border-radius:50%;padding:0}
   :is(.app,.modal-backdrop) .search input,.app input[type=search]{min-height:50px}
-
-  /* tabs: scrolling pills, the selected one is filled so it is obvious where you are */
-  .app .tabs,.app .rp-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:2px 2px 6px;margin:0 0 14px;border:0!important;scrollbar-width:none}
-  .app .tabs::-webkit-scrollbar{display:none}
-  .app .tabs .tab,.app .rp-tabs .tab{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--bd);background:color-mix(in srgb,var(--ink) 5%,var(--white));color:var(--ink);display:inline-flex;align-items:center;gap:8px;position:relative;font-weight:600}
-  .app .tabs .tab.active,.app .rp-tabs .tab.active{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--green) 85%,transparent)}
-  .app .rp-tabs .tab.active::after{display:none}
-  .app .tab .conv-count{background:color-mix(in srgb,var(--ink) 14%,transparent);color:inherit;border-radius:999px;padding:2px 8px;font-size:max(11px,calc(11px*var(--ts)));line-height:1.4}
-  .app .tab.active .conv-count{background:#fff3}
-  .app .tabs:has([data-set-tab]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:6px;padding:5px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:18px}
-  .app .tabs:has([data-set-tab]) .tab{justify-content:center;border-color:transparent;background:transparent;padding:0 4px;white-space:normal;text-align:center;line-height:1.15;font-size:max(13px,calc(13px*var(--ts)));min-height:48px}
-  .app .rp-seg{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border:1.5px solid var(--bd);border-radius:16px;padding:4px;gap:4px;max-width:100%}
-  .app .rp-seg::-webkit-scrollbar{display:none}
-  .app .rp-seg button{flex:none;min-height:40px;padding:0 14px;border-radius:12px}
-
-  /* bottom bar: compact, centred, no dead space */
-  .mobile-dock{height:var(--dock);padding:6px 6px calc(4px + var(--safe));align-items:center}
-  .mobile-dock button{justify-content:center;gap:1px;padding:0;height:100%}
-  .mobile-dock button .icon{width:56px;height:30px}
-  .mobile-dock button .icon svg{width:22px;height:22px;stroke-width:1.7}
-  .mobile-dock .nav-badge{top:2px;left:calc(50% + 6px)}
-
-  /* sending-limit chip: one flat pill, no glass blob */
-  .topbar .lim-chip,.app .topbar:has(.switch) .lim-chip{min-height:44px;height:44px;padding:0 14px 0 6px;border-radius:999px;gap:8px;flex-direction:row;align-items:center;background:color-mix(in srgb,var(--lc) 13%,var(--white))!important;border:1.5px solid color-mix(in srgb,var(--lc) 50%,transparent)!important;box-shadow:none!important;transform:none!important}
-  .topbar .lim-chip::before{display:none}
-  .app .topbar .lim-disc,.app .topbar:has(.switch) .lim-disc{display:grid!important;width:30px;height:30px;background:color-mix(in srgb,var(--lc) 22%,transparent)!important;box-shadow:none}
-  .topbar .lim-chip .lim-n{flex-direction:row;align-items:baseline;gap:5px}
-  .topbar .lim-chip .lim-n b{font-size:max(17px,calc(17px*var(--ts)))}
-  .app .topbar .lim-chip .lim-n small,.app .topbar:has(.switch) .lim-n small{display:inline;font-size:max(12px,calc(12px*var(--ts)));opacity:1;color:var(--muted)}
-
-  /* campaign cards: title and score side by side, status line under the title, date last */
-  .app .camp-table tr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title score" "status score" "when when";gap:8px 16px;align-items:start}
-  .app .camp-table td.col-score{grid-area:score;align-self:center;justify-self:end}
-  .app .camp-table td.col-score:has(.sc-none){display:none}
-  .app .camp-table tr:has(.sc-none){grid-template-areas:"title title" "status status" "when when"}
-  .app .camp-table td:nth-child(2){grid-area:status;justify-self:stretch;max-width:none!important;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;align-self:start}
-  .app .camp-table td:nth-child(2) .hint{flex:1 1 150px;margin:0;font-size:max(13px,calc(13px*var(--ts)));line-height:1.4}
-  .app .camp-table td.when-cell{margin-top:4px}
 
   /* report and message rows: person left, status always top right, reason under, details as labelled lines */
   .app .mobile-records tbody tr:has(>td[data-label=Status]){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
@@ -270,7 +157,6 @@
   .app .step>div>button{min-height:44px;padding:0;display:flex;align-items:center;justify-content:flex-start;font-size:max(15px,calc(15px*var(--ts)));font-weight:650;text-align:left}
   .app .step>div>p{margin:0;font-size:max(13px,calc(13px*var(--ts)));line-height:1.5}
 
-  /* ---------- pass 3 ---------- */
   .app .import-summary{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
   .app .import-summary>div{padding:14px 12px;border-radius:14px;font-size:max(12px,calc(12px*var(--ts)));line-height:1.3}
   .app .import-summary b{font-size:max(24px,calc(24px*var(--ts)));margin-bottom:6px}
@@ -280,99 +166,12 @@
   .app .content .actions>.btn:last-child:nth-child(odd):not(:only-child){grid-column:1/-1}
   .app .form-panel .actions+*{margin-top:20px}
 
-  /* =================== pass 4 =================== */
-  /* top bar: logo left, limit pill truly centred, theme right */
-  .app .topbar{grid-template-columns:48px minmax(0,1fr) 48px}
-  .topbar .brand{justify-self:start}
-  .topbar .lim-chip,.app .topbar:has(.switch) .lim-chip{justify-self:center}
-  .topbar .brand .logo{width:46px;height:46px}
-  /* "Sending as": label small above, the number big and easy to read */
-  .topbar .switch{height:auto;min-height:64px;padding:8px 14px 8px 16px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;position:relative}
-  .topbar .switch>span{font-size:max(12px,calc(12px*var(--ts)));line-height:1.2}
-  .topbar .switch .dd-btn,.topbar .switch select{width:100%;height:30px;min-height:0;padding:0 28px 0 0;font-size:max(18px,calc(18px*var(--ts)));font-weight:700;line-height:1.2}
-  /* a glow inside a scrolling row gets clipped into a rectangle, so selected tabs have none */
-  .app .tabs .tab.active,.app .rp-tabs .tab.active{box-shadow:none!important}
-  /* tabs in reports sit directly on the page: no second capsule behind them */
-  .app .rp-tabs{background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0!important;padding:2px 2px 6px!important}
-  /* filters: periods shortened, status chips on one swipeable line */
-  .app .rp-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:visible}
-  .app .rp-seg button:is([data-rp-days=today],[data-rp-days="14"],[data-rp-days="60"],[data-rp-days="365"]):not(.on){display:none}
-  .app .rp-seg button{padding:0 6px;text-align:center;white-space:nowrap}
-  .app .rp-pills{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;scrollbar-width:none;padding:2px 2px 6px}
-  .app .rp-pills::-webkit-scrollbar{display:none}
-  .app .rp-pills button{flex:none;min-height:40px}
   /* people rows: name over number, always, wherever they appear */
   .app .mobile-records tbody td.title-cell{display:block}
   .app .mobile-records tbody td.title-cell:has(>.rp-av){display:flex}
   .app .mobile-records tbody tr:has(>td[data-label=Status])>td.title-cell{display:block}
   .app .mobile-records tbody tr:has(>td[data-label=Status])>td.title-cell:has(>.rp-av){display:flex}
   .app .mobile-records td.title-cell>small,.app .mobile-records td.title-cell>b+small{display:block;margin:3px 0 0;font-size:max(13px,calc(13px*var(--ts)));font-weight:400;color:var(--muted)}
-  /* campaign cards: title + score, then one quiet line of status and date */
-  .app .camp-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:16px}
-  .app .camp-table td.title-cell{flex:1 1 calc(100% - 96px);min-width:0}
-  .app .camp-table td.title-cell small{display:none}
-  .app .camp-table td.col-score{flex:none;width:auto}
-  .app .camp-table td.col-score .sc{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
-  .app .camp-table td.col-score .sc-txt{display:block}
-  .app .camp-table td.col-score .sc-txt b{white-space:nowrap;font-size:max(11px,calc(11px*var(--ts)))}
-  .app .camp-table td.col-score .sc-txt small{display:none}
-  .app .camp-table tr:has(.sc-none) td.title-cell{flex-basis:100%}
-  .app .camp-table td:nth-child(2){flex:1 1 auto;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;max-width:none!important;order:3}
-  .app .camp-table td.when-cell{flex:none;order:4;max-width:none!important;width:auto!important;margin:0;padding:0;border:0;text-align:right;font-size:max(12px,calc(12px*var(--ts)));line-height:1.3}
-  .app .camp-table td.when-cell .sub{display:none}
-  .app .camp-table td.row-actions{flex:1 1 100%;order:5}
-  .app .camp-table td .hint[data-n]{font-size:0;margin:0}
-  .app .camp-table td .hint[data-n]::before{content:attr(data-n) " failed";font-size:max(13px,calc(13px*var(--ts)));color:var(--red);font-weight:600}
-  /* contacts: name + status, who/when, then lists and the two actions */
-  .contacts-main tbody tr{grid-template-columns:34px minmax(0,1fr) auto;grid-template-areas:"sel title status" "sel meta meta" "sel lists acts";gap:6px 12px;padding:14px 16px}
-  .contacts-main td.reply-cell{grid-area:meta;display:block}
-  .contacts-main td.reply-cell.m-none{display:none}
-  .contacts-main td.lists-cell{grid-area:3/2/4/3!important}
-  .contacts-main td.row-actions{grid-area:3/3/4/4!important;justify-self:end}
-  .contacts-main td.reply-cell{grid-area:2/2/3/4!important}
-  .contacts-main td.reply-cell .hint{margin:0;font-size:max(13px,calc(13px*var(--ts)))}
-  .contacts-main td.title-cell small{margin-top:2px}
-  .contacts-main td.row-actions .chip-btn{min-height:40px;padding:0 14px}
-  .contacts-main td.row-actions .chip-btn.out{background:none;border-color:transparent;color:var(--muted)}
-
-  /* filter button replaces the chip row */
-  .app .rp-pills{display:none}
-  .app .m-filter{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:1.5px solid var(--bd);background:color-mix(in srgb,var(--ink) 6%,var(--white));margin:0 0 12px;text-align:left}
-  .app .m-filter>span{color:var(--muted);font-size:max(12px,calc(12px*var(--ts)))}
-  .app .m-filter>b{flex:1;font-size:max(16px,calc(16px*var(--ts)));font-weight:650}
-  .app .m-filter>b i{font-style:normal;font-weight:500;color:var(--muted);margin-left:4px}
-  .app .m-filter svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .dd-sheet .combo-opt{display:flex;align-items:center;justify-content:space-between;gap:12px}
-  .dd-sheet .combo-opt.on{background:color-mix(in srgb,var(--green) 16%,transparent);font-weight:650}
-  .dd-sheet .combo-opt b{color:var(--muted);font-weight:500;margin-left:auto}
-
-  /* round 6 */
-  /* the glass sheen of the tab row was drawn at viewport width, so it ended mid-row */
-  .app .rp-tabs::before,.app .rp-tabs::after{display:none!important}
-  /* limit pill fills its grid cell, content centred */
-  .topbar .lim-chip,.app .topbar:has(.switch) .lim-chip{justify-self:stretch;width:100%;max-width:none;justify-content:center}
-  /* sending-as chevron sits on the right, centred on the whole button */
-  .topbar .switch .dd-btn{position:static}
-  .topbar .switch .dd-btn svg{position:absolute;right:16px;top:50%;margin-top:-9px;width:18px;height:18px;opacity:.8}
-  /* campaign cards: title (+score), failures as a quiet line, status bottom-left, date bottom-right */
-  .app .camp-table td:nth-child(2){display:contents}
-  .app .camp-table td:nth-child(2) .badge{order:3;flex:none}
-  .app .camp-table td .hint[data-n]{order:2;flex:1 1 100%;margin:-4px 0 0}
-  .app .camp-table td .hint[data-n]::before{content:"⚠ " attr(data-n) " didn't arrive";color:var(--muted);font-weight:500}
-  .app .camp-table td.when-cell{margin-left:auto}
-  .app .camp-table tr{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 12px}
-  /* contacts: the name line leaves room for the status badge; the small lines use the full row width */
-  .contacts-main tbody tr{position:relative}
-  .contacts-main td.title-cell{grid-area:1/2/2/4!important;padding-right:96px!important}
-  .contacts-main td.title-cell small{margin-right:-96px}
-  .contacts-main td:has(>.badge){position:absolute;top:14px;right:16px;white-space:nowrap;width:max-content}
-  .contacts-main td .badge{white-space:nowrap}
-  .app .rp-root .rp-help,.app .rp-root .rp-card-h .rp-help,:is(.app,.modal-backdrop) .rp-help{width:24px!important;height:24px!important;min-width:0!important;min-height:0!important;font-size:max(13px,calc(13px*var(--ts)))!important;margin-left:8px}
-  .app .rp-root .rp-card-h .rp-help::before{width:24px!important;height:24px!important}
-  .rp-tip{max-width:min(250px,calc(100vw - 32px))!important;padding:8px 10px!important;font-size:max(12px,calc(12px*var(--ts)))!important;border-radius:14px!important}
-  /* the four status tabs in contacts share the row instead of scrolling off */
-  .app .contacts-main .tabs,.app .content>.tabs:has([data-filter]){display:grid;grid-template-columns:repeat(4,auto);gap:6px;overflow:visible}
-  .app .tabs:has([data-filter]) .tab{padding:0 8px;min-width:0;white-space:nowrap;justify-content:center}
   /* templates */
   .app .tpl-row{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:16px}
   .app .tpl-row td{display:block!important;padding:0!important;border:0!important;width:auto!important;max-width:none!important}
@@ -401,6 +200,315 @@
   /* info buttons: small, not a big ring */
   :is(.app,.modal-backdrop) .rp-help{width:24px;height:24px;font-size:max(13px,calc(13px*var(--ts)))}
   .app .rp-root .rp-card-h .rp-help::before{width:24px;height:24px}
+
+  /* Shared reading and touch sizes */
+  .app{--quiet:color-mix(in srgb,var(--ink) 79%,var(--white));--card-text:max(14px,calc(14px * var(--ts)))}
+  .app :is(.hint,.rp-sub,.metric-label,.conv-snippet,.rp-range){color:var(--quiet)}
+  .app .heading{gap:12px;margin-bottom:16px}
+  .app .heading h1{margin:0}
+  .app .heading .actions:empty{display:none}
+  .app .content>.heading:has(.actions>.btn:only-child):not(:has(.mobile-editor)){
+    flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .app .content>.heading .actions:has(>.btn:only-child){flex:0 1 auto}
+  .app .heading .actions>.btn:only-child{padding-inline:14px}
+  .app .content>.heading p:empty{display:none}
+  .app .content :is(.btn,.chip-btn,.text-btn){white-space:normal;line-height:1.35}
+  .app .content :is(.btn,.chip-btn){padding-block:8px}
+  .app .toolbar{margin-bottom:14px;gap:10px}
+  .app .search input{font-size:max(16px,calc(15px * var(--ts)))}
+  .app .search input::placeholder{color:var(--quiet)}
+  .app :is(.mobile-editor,.thread-head,.selbar){scroll-margin-block:80px}
+  .app :is(.btn,.dd-btn,input,textarea,button){scroll-margin-block:82px}
+
+  /* The sender is part of the header, next to remaining capacity. */
+  .app .topbar{display:flex;align-items:center;gap:10px;min-height:62px;position:sticky;top:0;z-index:20;
+    padding:calc(8px + env(safe-area-inset-top)) var(--right) 8px var(--left);background:var(--white);border-bottom:1px solid var(--line)}
+  .app .topbar .brand{display:flex;margin:0;min-width:0;flex:0 1 auto}
+  .app .topbar .brand .logo{width:36px;height:36px;flex:none}
+  .app .topbar .top-right{display:contents}
+  .app .topbar .switch{display:flex;flex-direction:column;align-items:stretch;justify-content:center;position:relative;
+    min-width:0;flex:1;width:auto;gap:0;margin:0;padding:0;order:1}
+  .app .topbar .switch>span{display:block;position:absolute;top:2px;line-height:1.2;color:var(--quiet);font-size:clamp(11px,calc(12px * var(--ts)),14px);pointer-events:none}
+  .app .topbar .switch .dd-btn{min-height:46px;padding:15px 0 0;background:none!important;box-shadow:none;border:0;gap:5px;
+    display:flex;align-items:center;justify-content:flex-start;font-size:clamp(14px,calc(15px * var(--ts)),18px);font-weight:700;color:var(--ink)}
+  .app .topbar .switch .dd-btn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+  .app .topbar .switch .dd-btn svg{flex:none;width:16px;height:16px}
+  .app .topbar .lim-chip{order:2;margin:0 0 0 auto;flex:none;gap:6px;min-height:44px;padding:4px 10px;border-radius:13px;box-shadow:none;
+    background:color-mix(in srgb,currentColor 9%,var(--white));border:1px solid color-mix(in srgb,currentColor 19%,transparent)}
+  .app .topbar .lim-chip .lim-n{display:grid;gap:1px;text-align:center;line-height:1.12}
+  .app .topbar .lim-chip .lim-n small{display:block;white-space:nowrap;color:var(--quiet);opacity:1;font-size:clamp(11px,calc(11px * var(--ts)),14px)}
+  .app .topbar .theme-toggle{order:3;flex:none;width:44px;height:44px;border-radius:13px}
+  .app .topbar:not(:has(.lim-chip)) .theme-toggle{margin-left:auto}
+  .app .topbar .lim-chip .lim-disc{width:26px;height:26px}
+  .app .topbar .lim-chip .lim-mid{display:none}
+  .app .topbar:not(:has(.switch)) .brand>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media(max-width:360px){
+    .app .topbar{gap:6px;padding-inline:10px}
+    .app .topbar .brand .logo{width:31px;height:31px}
+    .app .topbar .lim-chip .lim-disc{display:none}
+    .app .content>.heading .actions:has(>.btn:only-child){flex:auto}
+  }
+
+  /* Small sets stay visible. Longer sets open a labeled list. */
+  .app .m-source{display:none!important}
+  .app :is(.conv-tabs,.tabs:has([data-set-tab])){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;
+    padding:4px;border:0;margin:0 0 12px;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:16px;box-shadow:none}
+  .app :is(.conv-tabs,.tabs:has([data-set-tab])) .tab{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+    border:0;min-width:0;min-height:46px;padding:6px 3px;gap:4px;white-space:normal;line-height:1.25;font-size:max(13px,calc(13px * var(--ts)));
+    border-radius:12px;text-align:center;color:var(--quiet);background:none;box-shadow:none}
+  .app :is(.conv-tabs,.tabs:has([data-set-tab])) .tab.active{background:var(--green);color:white;font-weight:700}
+  .app .conv-tabs .conv-count{padding:2px 6px;color:inherit;background:color-mix(in srgb,currentColor 13%,transparent)}
+  .app .conv-tabs{margin:0;border-radius:0;background:none;padding:8px}
+  .app .tabs::before,.app .tabs::after,.app .tabs .tab::after{display:none}
+  .app .m-picker{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;position:relative;width:100%;min-width:0;
+    gap:4px 14px;padding:10px 40px 10px 14px;min-height:48px;color:var(--ink);background:var(--white);border:1px solid var(--bd);
+    border-radius:14px;text-align:left;line-height:1.35;font-size:var(--card-text)}
+  .app .m-picker span{color:var(--quiet);font-weight:500}
+  .app .m-picker b{font-weight:650}
+  .app .m-picker::after,.m-hours button::before{content:"";display:block;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+  .app .m-picker::after{position:absolute;right:17px;top:calc(50% - 7px)}
+  .app .toolbar .m-picker{order:2}
+  .app .toolbar .search{order:1}
+  /* Keep search and the status filter within one thumb movement. Long
+     choices and larger type get a full row. */
+  @media (min-width:360px){
+    :root:is([data-theme=light],[data-theme=dark]):not([data-text=lg],[data-text=xl],[data-text=xxl]) .app .toolbar:has([data-filter=all].active){
+      grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+    .app .toolbar:has([data-filter=all].active) [data-picker=filter]{padding-inline:12px 34px;gap:8px;min-height:50px}
+    .app .toolbar:has([data-filter=all].active) [data-picker=filter]::after{right:14px}
+  }
+  .app .toolbar .search{min-width:0}
+  :root[data-theme] .app .search .icon{top:50%;transform:translateY(-50%)}
+  .app .toolbar .search input{width:100%;min-width:0}
+  .app .m-picker[data-picker=report]{margin:0 0 16px;background:var(--white)}
+  .app .m-picker:is([data-picker=heat],[data-picker=status],[data-picker=sort]){background:color-mix(in srgb,var(--white) 62%,transparent)}
+  .app .m-picker[data-picker=sort]{margin-bottom:10px}
+  .app .rp-root .rp-bar{grid-template-columns:minmax(0,1fr) auto;gap:8px;background:none;box-shadow:none;padding:0;border:0;overflow:visible}
+  .app .rp-bar::before,.app .rp-bar::after{display:none}
+  .app .rp-root .rp-filters{grid-column:1/-1;background:var(--white);padding:14px;border-radius:14px}
+  .app .rp-root .rp-bar .mobile-filters{max-width:38vw;white-space:normal;padding:8px 12px}
+  .app .rp-root .rp-sel{grid-template-columns:auto minmax(0,1fr)}
+  .app .rp-root .rp-sel .dd-btn{max-width:100%;width:100%}
+  .app .rp-root .rp-range{margin:12px 2px}
+  .app .rp-root .rp-range b{display:inline-block}
+  html:has(.m-options[open]){overflow:hidden}
+  .m-options{background:var(--white);color:var(--ink);width:min(100%,560px);max-width:100%;max-height:85dvh;margin:auto auto 0;
+    padding:0 14px calc(14px + var(--safe));border:0;border-radius:22px 22px 0 0;overscroll-behavior:contain;scroll-padding-top:68px;
+    box-shadow:0 -12px 40px #0003;animation:m-sheet .2s cubic-bezier(.2,.8,.2,1)}
+  .m-options::backdrop{background:rgba(5,17,12,.5)}
+  .m-options header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--white);padding:10px 12px}
+  .m-options h2{font-size:max(18px,calc(18px * var(--ts)));font-weight:700;margin:0}
+  .m-options button{display:flex;align-items:center;min-height:44px;color:var(--ink);font-size:max(16px,calc(16px * var(--ts)))}
+  .m-options .m-option{width:100%;min-height:50px;justify-content:space-between;gap:10px;border-radius:12px;padding:12px;text-align:left}
+  .m-options .m-option[aria-pressed=true]{background:var(--soft);font-weight:700}
+  .m-option[aria-pressed=true]::after{content:"";width:7px;height:14px;margin-right:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+  .m-options .m-option:focus-visible{outline-offset:-3px}
+  .dd-sheet .combo-opt span{white-space:normal;overflow-wrap:anywhere}
+  .app .thread-head .head-right{width:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .app .thread-head .head-right>*{min-height:44px;display:inline-flex;align-items:center}
+
+  /* Campaigns are a list. Keep score and outcome with the name, and put
+     actions on a separate line only when there's something to do. */
+  .app .table-wrap .camp-table tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;
+    align-items:center;padding:16px;background:transparent;border-top:1px solid var(--line);border-radius:0}
+  .app .table-wrap .camp-table tbody tr:first-child{border:0}
+  .app .camp-table .title-cell{grid-area:1/1/auto/3;line-height:1.35;font-weight:650}
+  .app .camp-table tr:not(:has(.sc)) .title-cell{grid-column:1/-1}
+  .app .camp-table .title-cell small,.app .camp-table .col-act .text-btn,.app .camp-table tr:not(:has(.chip-btn)) td.col-act{display:none}
+  .app .table-wrap .camp-table td:nth-child(2){display:contents}
+  .app .camp-table .badge{grid-area:2/1;justify-self:start}
+  .app .camp-table .hint{grid-area:3/1/auto/3;margin:0;font-size:max(13px,calc(13px * var(--ts)));color:var(--quiet)}
+  .app .table-wrap .camp-table .when-cell{grid-area:2/2;line-height:1.35;color:var(--quiet);font-size:max(13px,calc(13px * var(--ts)))}
+  .app .camp-table .when-cell .sub{display:none}
+  .app .camp-table .col-score{grid-area:1/3/4/4;align-self:center;justify-self:end}
+  .app .camp-table .sc{display:flex;flex-direction:column;gap:3px;align-items:center;min-width:48px;text-align:center}
+  .app .camp-table .sc-ring{width:40px;height:40px}
+  .app .camp-table .title-cell{text-wrap:balance}
+  .app .camp-table .sc-txt{display:block}
+  .app .camp-table .sc-txt b{white-space:nowrap;font-size:max(12px,calc(12px * var(--ts)))}
+  .app .camp-table .col-act{grid-row:4;grid-column:1/-1}
+  .app :is(.camp-table,.contacts-main) .act-wrap{display:flex;align-items:stretch;gap:10px}
+  .app :is(.camp-table,.contacts-main) .act-wrap .chip-btn{flex:1 1 100px;padding:8px;min-height:44px;font-size:var(--card-text);border:1px solid var(--bd)}
+  .app :is(.camp-table,.contacts-main) .act-wrap .primary{background:color-mix(in srgb,var(--green) 14%,var(--white));color:var(--accent);border-color:transparent}
+  .app .panel:has(.camp-table) .panel-head{padding-bottom:4px}
+  .app .table-wrap .badge{font-size:max(12px,calc(12px * var(--ts)));padding:4px 8px;line-height:1.4}
+
+  /* Contact identity and consent are separate from list membership. */
+  .app .contacts-main .table-wrap table tbody tr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;
+    align-items:center;padding:12px 14px 14px 4px;gap:0 6px;background:transparent;border-top:1px solid var(--line)}
+  .app .contacts-main .table-wrap table tbody tr.picked{background:var(--soft)}
+  .app .contacts-main .table-wrap tr>*{background:none}
+  .app .contacts-main .table-wrap .sel-col{width:44px;margin:0;align-self:start;line-height:0}
+  .app .contacts-main .table-wrap th.sel-col{padding:2px 4px;gap:6px;line-height:1.3}
+  .app .contacts-main .table-wrap input[type=checkbox]{appearance:none;width:22px;height:22px;display:grid;place-items:center;
+    margin:11px;background:transparent;border:1.5px solid var(--quiet);border-radius:6px;cursor:pointer}
+  .app .contacts-main input[type=checkbox]:is(:checked,:indeterminate){background:var(--green);border-color:var(--green)}
+  .contacts-main input[type=checkbox]:checked::before{content:"";width:6px;height:12px;transform:translateY(-1px) rotate(45deg);border:solid white;border-width:0 2px 2px 0}
+  .contacts-main input[type=checkbox]:indeterminate::before{content:"";width:10px;height:2px;background:white}
+  .app .contacts-main table tbody td.title-cell{padding-top:6px;grid-column:2;min-width:0}
+  .app .contacts-main .table-wrap .title-cell small{display:block;margin:3px 0 0;color:var(--quiet);font-weight:400;font-size:max(13px,calc(13px * var(--ts)));line-height:1.45}
+  .app .contacts-main .title-cell small:empty{display:none}
+  .app .contacts-main .title-cell .inline-meta{font-variant-numeric:tabular-nums}
+  .app .contacts-main .table-wrap tbody td:nth-child(5){grid-area:1/3;justify-self:end;align-self:start;margin-top:5px}
+  .app .contacts-main .table-wrap .lists-cell{grid-area:2/2/auto/-1;padding-top:7px}
+  .app .contacts-main .table-wrap .lists-cell .mini-chip{color:var(--quiet);font-size:max(12px,calc(12px * var(--ts)));white-space:normal}
+  .app .contacts-main .table-wrap .row-actions{grid-area:3/2/auto/-1;padding-top:10px}
+  .app .contacts-main .act-wrap .chip-btn:only-child{max-width:max-content;padding-inline:14px}
+  .app .contacts-main .table-wrap .col-reply,.app .contacts-main .table-wrap .col-phone{display:none}
+  .app .mobile-tools>summary{font-size:max(15px,calc(15px * var(--ts)));line-height:1.25;padding-block:10px}
+  .app .mobile-tools>summary::before{color:var(--quiet)}
+  .app .lists-toggle{min-height:54px}
+  .app .lists-toggle b{font-size:max(15px,calc(15px * var(--ts)))}
+  .app .lists-toggle small{color:var(--quiet)}
+  .app .lists-toggle :is(b,small){white-space:normal;overflow-wrap:anywhere}
+  @media(max-width:360px){
+    .app .mobile-tools>summary::before{content:none}
+    .app .mobile-tools>summary::after{margin-left:auto}
+    .app .contacts-main .table-wrap .row-actions{grid-column:1/-1;padding-left:10px}
+    .app .contacts-main .table-wrap .title-cell{grid-column:2/-1}
+    .app .contacts-main .table-wrap tbody td:nth-child(5){grid-row:2;grid-column:2;justify-self:start}
+    .app .contacts-main .table-wrap .lists-cell{grid-row:3}
+    .app .contacts-main .table-wrap .row-actions{grid-row:4}
+  }
+
+
+  /* Reports. Use a single reading order even when spend is populated. */
+  .app .rp-root .rp-body[data-enter] :is(.rp-card,.rp-kpi,.rp-hero,.rp-state){animation:none}
+  .app .rp-root :is(.rp-card,.rp-hero,.rp-kpi){border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);background:var(--white)}
+  .app .rp-root .rp-kpi .rp-kpi-l{font-size:var(--small);font-weight:650;text-transform:none;color:var(--ink);letter-spacing:0}
+  .app .rp-root .rp-kpi-v{color:var(--ink);background:none}
+  .app .rp-root .rp-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px;
+    background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 11%,var(--white)),var(--white) 60%)}
+  .app .rp-root .rp-hero-main,.app .rp-root .rp-hero-note{min-width:0}
+  .app .rp-root .rp-hero-l{color:var(--ink);font-weight:650;font-size:max(16px,calc(16px * var(--ts)));text-transform:none;letter-spacing:0}
+  .app .rp-root .rp-hero-v{font-size:clamp(30px,calc(36px * var(--ts)),10vw);font-weight:700;color:var(--ink);background:none;letter-spacing:-.035em}
+  .app .rp-root .rp-hero-s{font-size:max(13px,calc(13px * var(--ts)));gap:6px 10px;color:var(--quiet)}
+  .app .rp-root .rp-hero-stats{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0;width:100%}
+  .app .rp-root .rp-hero .rp-st{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;min-width:0;
+    width:100%;min-height:44px;padding:9px 0;background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--line)}
+  .app .rp-root .rp-hero .rp-st span{order:-1;flex:1 1 140px;line-height:1.4;overflow-wrap:normal;color:var(--quiet);font-size:var(--card-text)}
+  .app .rp-root .rp-hero .rp-st b{margin-left:auto;white-space:nowrap;font-size:max(17px,calc(17px * var(--ts)));letter-spacing:0}
+  .app .rp-root .rp-hero-spark{display:none}
+  .app .rp-root .rp-hero .rp-hero-go{margin:0;width:100%;justify-content:center;border-radius:12px;box-shadow:none;background:var(--soft);color:var(--accent);font-size:var(--card-text)}
+  .app .rp-root .rp-heat-top{display:block;margin-bottom:4px}
+  .m-hours{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:var(--card-text);font-variant-numeric:tabular-nums}
+  .m-hours button{display:grid;place-items:center;width:44px;height:44px;color:var(--accent);border-radius:12px;background:var(--soft)}
+  .m-hours button:first-child::before{transform:rotate(135deg)}
+  .m-hours button:last-child::before{transform:rotate(-45deg)}
+  .app .rp-root .rp-heat{overflow:visible;touch-action:pan-y pinch-zoom;gap:4px;min-width:0}
+  .app .rp-root .rp-heat .m-off{display:none}
+  .app .rp-root .rp-heat :is(.rp-hhead,.rp-hrow){min-width:0;width:100%;grid-template-columns:max(35px,calc(35px * var(--ts))) repeat(6,minmax(0,1fr));gap:4px}
+  .app .rp-root .rp-heat :is(span,em){position:static;padding:0;background:none;color:var(--quiet);font-size:max(12px,calc(12px * var(--ts)));
+    text-align:center;line-height:1.75;font-weight:550}
+  .app .rp-root .rp-heat span{text-align:left}
+  .app .rp-root .rp-heat .rp-cell{cursor:pointer;display:block;aspect-ratio:auto;height:clamp(34px,10vw,46px);border-radius:7px;transform:none;box-shadow:none}
+  .app .rp-root .rp-heat .rp-cell.m-off{display:none}
+  .app .rp-root .rp-heat .rp-cell.none{background:color-mix(in srgb,var(--ink) 9%,var(--white))}
+  .app .rp-root .rp-heat .rp-cell:focus{outline:2px solid var(--ink);outline-offset:-2px}
+  .app .rp-root .rp-best{display:grid;gap:0}
+  .app .rp-root .rp-best b{font-size:var(--card-text);margin-block:6px}
+  .app .rp-root .rp-best .rp-chip{font-size:var(--card-text);font-weight:500;box-shadow:none;padding:10px 0;border-radius:0;
+    border:0;border-top:1px solid var(--line);background:none;white-space:normal;color:var(--ink)}
+  .app .rp-root .rp-help{position:relative}
+  .app .rp-root .rp-help::after{content:"";position:absolute;inset:-7px -3px}
+  .app .rp-root .rp-card .hint{font-size:max(13px,calc(13px * var(--ts)));line-height:1.5}
+  @media(max-width:350px){
+    .app .rp-root .rp-kpis{grid-template-columns:minmax(0,1fr)}
+    .app .rp-root .rp-bar{grid-template-columns:minmax(0,1fr)}
+    .app .rp-root .rp-bar .mobile-filters{max-width:none}
+  }
+  :root:is([data-text=xl],[data-text=xxl]) .app .rp-root .rp-kpis{grid-template-columns:minmax(0,1fr)}
+  :root:is([data-text=xl],[data-text=xxl]) .app .tabs:has([data-set-tab]){grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+  @media (max-height:540px){
+    .app .topbar{position:static}
+    .app .mobile-dock button{flex-direction:row;gap:4px}
+    .mobile-dock button .icon{width:36px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .m-options,.mobile-sheet,.combo-menu.dd-sheet,.dd-scrim,.app *{animation:none!important;transition:none!important}
+  }
+
+  /* Welcome tour and setup */
+  .ob .ob-phone[hidden]{display:inline!important}
+  .ob .ob-wide{display:none}
+  .ob .ob-main .ob-grid{display:block}
+  .ob .ob-grid .ob-tile{display:grid;grid-template-columns:34px minmax(0,1fr);gap:3px 12px;padding:14px 0;
+    background:transparent;border:0;border-radius:0;border-top:1px solid #d9e3dd}
+  .ob .ob-grid .ob-tile i{grid-row:1/3;margin:0}
+  .ob .ob-grid .ob-tile b{margin:0;font-size:max(15px,calc(15px * var(--ts)))}
+  .ob .ob-grid .ob-tile span{grid-column:2;color:#445c50;font-size:max(14px,calc(14px * var(--ts)))}
+
+  /* Controls within report panels, lists and forms */
+  .m-hours button{touch-action:manipulation}
+  .app .rp-card.flush>.m-picker{width:calc(100% - 32px);margin:0 16px 12px}
+  .app .rp-card.flush>.table-wrap{padding-inline:8px}
+  .app .rp-custom [data-rp-apply]{flex:1 1 100%}
+  .app .rp-root .rp-card .rp-best b{color:var(--ink)}
+  .app .rp-root .rp-card .rp-key:not(.static){box-shadow:none}
+  .app .rp-root .rp-kpi-go{white-space:normal}
+  .app .form-panel .field>span,.app .form-panel .dd-btn{font-size:var(--card-text)}
+  .app .topbar:has(.switch) .brand{display:flex}
+  @media(max-width:349px){
+    .app .topbar:has(.switch) .brand{display:none}
+  }
+  #app .app .topbar{background:var(--white);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .app .rp-root .rp-av{background:var(--soft);color:var(--accent);box-shadow:none}
+  .app .rp-root .rp-table td[data-label]::before{color:var(--quiet);font-size:max(12px,calc(12px * var(--ts)));letter-spacing:.02em}
+  .app .rp-root .rp-table td .hint{color:var(--quiet)}
+  .app .conv-tabs .tab{font-weight:600}
+  .app .conv-tabs .tab .conv-count{font-weight:600}
+  .app .conv-tabs .tab[aria-selected=true] .conv-count{background:#ffffff22}
+  .app .conv .conv-name,.app .conv b{color:var(--ink)}
+  .app .conv small{color:var(--quiet)}
+  .app .topbar .lim-chip::before{display:none}
+  .app .contacts-main tbody tr.picked .title-cell{color:var(--accent)}
+  .app .topbar .lim-chip{box-shadow:none!important}
+  .app:has(.mobile-editor) .topbar{position:static}
+  .app .mobile-editor button{min-height:44px}
+  @media (max-height:540px) and (max-width:620px){.app .mobile-dock button{flex-direction:column}}
+  .app .mobile-editor{box-shadow:0 4px 12px #0001}
+  .app .table-wrap .camp-table .row-link:hover td{background:none}
+  .app .table-wrap .camp-table .row-link:active{background:var(--soft)}
+  .app .table-wrap .camp-table tr:not(:has(.sc)) .title-cell::after{content:"";float:right;width:7px;height:7px;
+    border-top:2px solid var(--quiet);border-right:2px solid var(--quiet);transform:rotate(45deg);margin:6px 6px 0 10px}
+  .app .table-wrap .camp-table .title-cell{font-size:max(16px,calc(16px * var(--ts)))}
+  .app .table-wrap .camp-table tr:has(.chip-btn) .col-act{padding-top:3px}
+  .app .contacts-main .table-wrap .title-cell .inline-meta{white-space:pre-line}
+  .app .contacts-main .table-wrap .title-cell .inline-meta:empty{display:none}
+  .app .contacts-main .table-wrap .sel-col input{width:22px!important;height:22px!important;min-height:0!important}
+  .app .contacts-main .table-wrap .sel-col input:is(:checked,:indeterminate){background:var(--green);border-color:var(--green)}
+  .app .contacts-main .table-wrap th.sel-col{padding-left:4px!important}
+  .app .contacts-main .table-wrap .act-wrap .chip-btn.out,.app .camp-table .act-wrap .chip-btn.out{color:var(--quiet)}
+  .app .rp-root .rp-card-h .rp-help,.app .rp-root .rp-hero .rp-help{
+    height:30px;min-height:30px;width:30px;min-width:30px;flex:0 0 30px;display:inline-grid;place-items:center;
+    border:0;background:none;box-shadow:none;margin-block:0;transform:none;line-height:1;color:var(--quiet)}
+  .app .rp-root .rp-card-h .rp-help::before,.app .rp-root .rp-hero .rp-help::before{
+    content:"";position:absolute;width:22px;height:22px;border:1px solid var(--bd);border-radius:50%}
+  .app .rp-root .rp-kpi .rp-kpi-go{display:block;margin:4px 0 0;font-size:var(--small);font-weight:600;color:var(--accent);opacity:1}
+  .app .rp-root .rp-kpi .rp-kpi-f{min-height:0}
+  :root[data-theme] .app .rp-root .rp-kpis .rp-kpi{background:var(--white);border-radius:16px;gap:4px;box-shadow:inset 0 0 0 1px var(--line)}
+  :root[data-theme] .app .rp-root .rp-kpis .rp-kpi.focus{box-shadow:inset 0 0 0 2px var(--accent)}
+  .app .rp-root .rp-kpi::before,.app .rp-root .rp-kpi::after{display:none}
+  .app .rp-root .rp-kpi .rp-kpi-s{color:var(--quiet);line-height:1.4}
+  .app .rp-root .rp-kpi .rp-kpi-mid{margin-block:4px}
+  .app .rp-root .rp-kpi .rp-kpi-f:empty{display:none}
+  .app .rp-root .rp-kpi .rp-kpi-f{margin-top:3px}
+  .app .rp-root .rp-kpi .rp-kpi-s :is(a,button,span){color:var(--accent)}
+  :root:is([data-text=xl],[data-text=xxl]) .app .lists-toggle{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+  :root:is([data-text=xl],[data-text=xxl]) .app .lists-toggle::before{display:none}
+  :root:is([data-text=xl],[data-text=xxl]) .app .lists-toggle :is(.lt-label,b){grid-column:1}
+  :root:is([data-text=xl],[data-text=xxl]) .app .lists-toggle small{grid-column:2;align-self:center}
+  :root:is([data-text=xl],[data-text=xxl]) .app .lists-toggle small::after{content:none}
+  :root:is([data-text=xl],[data-text=xxl]) .app .lists-toggle .icon{grid-column:3}
+  :root:is([data-text=xl],[data-text=xxl]) .app .tabs:has([data-set-tab]) .tab:last-child{grid-column:1/-1}
+  :root:is([data-text=xl],[data-text=xxl]) .app .conv-tabs .tab{flex-direction:column}
+  :root:is([data-text=xl],[data-text=xxl]) .app .conv-list .conv b{white-space:normal;overflow-wrap:anywhere}
+  @media(max-width:380px){
+    .app .lists-toggle small::after{content:none}
+    .app .lists-toggle{padding-inline:10px;gap:0 8px}
+    .app .table-wrap .camp-table tbody tr{padding-inline:12px}
+  }
+
 }
 @media (prefers-reduced-motion:reduce){.mobile-dock,.dd-scrim,.combo-menu.dd-sheet{transition:none;animation:none}}
 

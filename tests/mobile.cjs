@@ -28,6 +28,11 @@ async function test(browser, url) {
     }
     await move('touchEnd',[]);
   }
+  const pick = async (key,pattern)=>{
+    await tap('[data-picker="'+key+'"]');
+    await page.locator('.m-options .m-option').filter({hasText:pattern}).first().tap();
+    await el('.m-options').waitFor({state:'detached'});
+  };
   const dock = target=>tap('[data-dock="'+target+'"]');
   const more = async target=>{
     await dock('more');
@@ -46,6 +51,7 @@ async function test(browser, url) {
   await visible('.ob-next');
   await fit('Welcome');
   await tap('.ob-next');
+  assert.match(await el('.ob-main').innerText(),/bottom bar/);
   await tap('.ob-back');
   await tap('.ob-skip');
   await page.fill('[name=password]','offline-sample-test');
@@ -70,13 +76,16 @@ async function test(browser, url) {
   assert.equal(await el('#conv-search').inputValue(),'Customer 1');
 
   await dock('campaigns');
-  await swipe('.toolbar .tabs',-145,0);
-  await page.waitForFunction(()=>document.querySelector('.toolbar .tabs').scrollLeft>40);
-  await visible('[data-filter=all].active');
   for(const key of ['draft','scheduled','completed','missed','interrupted','cancelled','all']) {
-    await tap('[data-filter="'+key+'"]');
-    await visible('.tab.active[data-filter="'+key+'"]');
+    await pick('filter',new RegExp('^'+key+'$','i'));
+    await el('.tab.active[data-filter="'+key+'"]').waitFor({state:'attached'});
   }
+  await tap('[data-picker=filter]');
+  await page.evaluate(()=>render()); // background refresh during selection
+  await page.getByRole('button',{name:'Completed',exact:true}).tap();
+  await visible('tr[data-open-camp="1"]');
+  assert.equal(await el('.camp-table tbody').locator('tr').count(),1);
+  await pick('filter',/^all$/i);
   await tap('.col-act [data-retry-campaign]');
   await fit('Retry');
   await tap('#modal-close');
@@ -87,7 +96,8 @@ async function test(browser, url) {
   await tap('[data-action=new]');
   await page.fill('#campaign-form [name=name]','Offline offer');
   await page.fill('[name=body]','A sample message');
-  await el('[name=repeat]').selectOption('weekly');
+  await tap('[name=repeat] + .dd-btn');
+  await page.locator('.dd-menu .combo-opt').filter({hasText:/week/i}).first().tap();
   await tap('.mobile-editor button:last-child');
   await visible('.phone-wrap');
   assert.match(await el('#bubble-inner').textContent(),/sample message/);
@@ -97,6 +107,9 @@ async function test(browser, url) {
   await visible('.camp-table');
 
   await dock('contacts');
+  await pick('filter',/^pending$/i);
+  await visible('.row-pending');
+  await pick('filter',/^all$/i);
   await tap('.lists-toggle');
   await tap('[data-list-view="1"]');
   await tap('[data-action=edit-list]');
@@ -128,7 +141,7 @@ async function test(browser, url) {
   await tap('[data-nav=imports]');
   await tap('[data-open-run]');
   for (const tab of ['duplicate','imported','issue']) {
-    await tap('[data-run-tab="'+tab+'"]');
+    await pick('run',new RegExp(tab==='issue'?'attention':tab,'i'));
     await fit('Import history '+tab);
   }
   await dock('contacts');
@@ -160,12 +173,14 @@ async function test(browser, url) {
   await tap('[data-rmbtn]');
 
   await more('settings');
-  await tap('.mobile-links button');
+  await tap('[data-set-tab=general]');
   await tap('[data-text-size=xxl]');
   await fit('Huge text');
   await tap('[data-text-reset]');
+  await tap('[data-set-tab=numbers]');
   await tap('[data-edit-sender]');
   await tap('#modal-close');
+  await tap('[data-set-tab=connection]');
   await tap('[data-action=catalog-import]');
   await page.fill('#imp-text','code,name,price\n01,Sample item,10\n02,Second sample,20');
   await visible('#imp-preview.ok');
@@ -187,7 +202,7 @@ async function test(browser, url) {
   await tap('.mobile-filters');
   await tap('[data-rp-compare]');
   await tap('.mobile-filters');
-  await tap('[data-rp-days=custom]');
+  await pick('period',/custom/i);
   await visible('[data-rp-apply]');
   await tap('[data-rp-apply]');
   await visible('.rp-kpis');
@@ -196,11 +211,16 @@ async function test(browser, url) {
   const [download]=await Promise.all([page.waitForEvent('download'),tap('[data-rp-export="pdf:data"]')]);
   assert.match(download.suggestedFilename(),/\.pdf$/);
   for(const tab of ['campaigns','messages','replies','spend','links','audience','overview']) {
-    await tap('.rp-tabs [data-rp-tab="'+tab+'"]');
-    await visible('.rp-tabs .active[data-rp-tab="'+tab+'"]');
+    await pick('report',new RegExp(tab,'i'));
+    await el('.rp-tabs .active[data-rp-tab="'+tab+'"]').waitFor({state:'attached'});
     await fit('Report '+tab);
+    if(tab==='messages'){
+      await pick('status',/^failed/i);
+      assert.match(await el('[data-picker=status] b').textContent(),/^Failed/);
+      await pick('status',/^all/i);
+    }
     if(tab==='campaigns'){
-      await tap('[data-rp-sort]');
+      await pick('sort',/./);
       await tap('[data-rp-camp]');
       await tap('[data-rp-back]');
     }
@@ -210,9 +230,13 @@ async function test(browser, url) {
       await tap('#modal-close');
     }
   }
-  await tap('[data-rp-heat=sent]');
+  await pick('heat',/messages sent/i);
+  const before=await el('.m-hours strong').textContent();
+  await tap('.m-hours button:first-child');
+  await page.waitForFunction(before=>document.querySelector('.m-hours strong').textContent!==before,before);
   await swipe('.rp-heat',-120,0);
-  await page.waitForFunction(()=>document.querySelector('.rp-heat').scrollLeft>40);
+  await page.waitForFunction(before=>document.querySelector('.m-hours strong').textContent===before,before);
+  assert.equal(await el('.m-hours strong').textContent(),before);
   await tap('.rp-hit');
   await visible('.rp-tip.on');
   await swipe('.rp-hit',-100,0);
@@ -221,6 +245,22 @@ async function test(browser, url) {
   await el('.rp-tip.on').waitFor({state:'hidden'});
   await tap('.rp-help');
   await visible('.rp-tip.on');
+  await page.evaluate(()=>{
+    const d=rp.data;
+    d.spend={on:true,scope:'account',cur:{total:83.16,paid_volume:967,avg_paid:.09,service_volume:0},prev:{total:.086},series:[]};
+    rpPaint();
+  });
+  for(const width of [320,390,430]){
+    await page.setViewportSize({width,height:800});
+    await visible('.rp-hero-stats');
+    await fit('Spending '+width);
+    assert.equal(await page.locator('.rp-st b').evaluateAll(values=>values.every(v=>{
+      const r=document.createRange(); r.selectNodeContents(v);
+      return r.getClientRects().length===1 && v.scrollWidth<=v.clientWidth+1;
+    })),true);
+    assert.equal(await page.locator('.rp-hrow').first().locator('.rp-cell:visible').count(),6);
+    assert.equal(await page.locator('.rp-heat').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+  }
   await dock('dashboard');
   for (const [width,height] of [[320,568],[360,780],[430,932],[844,390],[768,1024]]) {
     await page.setViewportSize({width,height});

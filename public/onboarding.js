@@ -28,7 +28,7 @@
     },
     {
       eyebrow: "What is inside", title: "Everything in one workspace", next: "Next",
-      html: `<p class="ob-lead">Seven pages in the sidebar, in the order you will use them.</p>
+      html: `<p class="ob-lead"><span class="ob-wide">Seven pages in the sidebar, in the order you will use them.</span><span class="ob-phone" hidden>Use the bottom bar for Home, Chats, Campaigns and Contacts. Open <b>More</b> for Templates, Reports and Settings.</span></p>
         <div class="ob-grid is-two">
           ${tile(ICON.home, "Dashboard", "Where you stand, and what to set up next.")}
           ${tile(ICON.chat, "Conversations", "Everything customers write back, with the 24-hour reply window shown.")}
@@ -49,7 +49,7 @@
     },
     {
       eyebrow: "Step 2", title: "Connect your WhatsApp", next: "Next", settings: true,
-      html: `<p class="ob-lead">Verdant sends through your own WhatsApp Business account (Meta's WhatsApp Cloud API). Open <b>Settings</b> and enter these from your Meta developer dashboard:</p>
+      html: `<p class="ob-lead">Verdant sends through your own WhatsApp Business account (Meta's WhatsApp Cloud API). <span class="ob-wide">Open <b>Settings</b></span><span class="ob-phone" hidden>Open <b>More → Settings → WhatsApp</b></span> and enter these from your Meta developer dashboard:</p>
         <ul class="ob-list">
           <li><b>Phone number ID</b> and <b>Business account ID</b></li>
           <li><b>Access token</b> of a system user with messaging and management permissions</li>
@@ -76,7 +76,7 @@
           <li><b>Create a template</b> and submit it for approval.</li>
           <li><b>Send a first campaign to yourself</b> before anyone else.</li>
         </ul>
-        <div class="ob-note is-green">Want this tour again? Press <b>Take the tour</b> at the bottom of the sidebar.</div>`,
+        <div class="ob-note is-green">Want this tour again? Press <b>Take the tour</b> <span class="ob-wide">at the bottom of the sidebar.</span><span class="ob-phone" hidden>in the <b>More</b> menu.</span></div>`,
     },
   ];
 
@@ -89,6 +89,10 @@
     root.querySelector(".ob-title").textContent = s.title;
     const main = root.querySelector(".ob-main");
     main.outerHTML = `<div class="ob-main">${s.html}</div>`;
+    if (typeof phoneUI !== 'undefined' && phoneUI.screen.matches) {
+      const labels = {Dashboard:'Home', Conversations:'Chats'};
+      root.querySelectorAll('.ob-grid.is-two .ob-tile b').forEach(b => { b.textContent=labels[b.textContent]||b.textContent; });
+    }
     root.querySelector(".ob-dots").innerHTML = STEPS.map((_, i) => `<i class="${i === step ? "on" : ""}"></i>`).join("");
     const back = root.querySelector(".ob-back"), next = root.querySelector(".ob-next");
     back.hidden = step === 0;
@@ -98,7 +102,8 @@
     const slot = root.querySelector("#ob-settings-slot");
     if (slot && loggedIn()) {
       slot.innerHTML = '<button type="button" class="ob-btn">Open Settings</button>';
-      slot.firstChild.onclick = () => { finish(); document.querySelector('[data-nav="settings"]')?.click(); };
+      slot.firstChild.onclick = () => { finish(); document.querySelector('[data-nav="settings"]')?.click();
+        if (document.querySelector('.mobile-dock')) document.querySelector('[data-set-tab="connection"]')?.click(); };
     }
     next.focus({ preventScroll: true });
   }
