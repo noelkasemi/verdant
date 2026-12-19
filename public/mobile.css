@@ -265,10 +265,20 @@
 
   /* getting-started card: icon and text share one baseline */
   .app .step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 14px;align-items:start;padding:16px 0}
-  .app .step-num{width:32px;height:32px}
+  .app .step-num{width:32px;height:32px;margin-top:6px}
   .app .step>div{display:flex;flex-direction:column;gap:2px;min-width:0}
-  .app .step>div>button{min-height:32px;padding:0;display:flex;align-items:center;justify-content:flex-start;font-size:max(15px,calc(15px*var(--ts)));font-weight:650;text-align:left}
+  .app .step>div>button{min-height:44px;padding:0;display:flex;align-items:center;justify-content:flex-start;font-size:max(15px,calc(15px*var(--ts)));font-weight:650;text-align:left}
   .app .step>div>p{margin:0;font-size:max(13px,calc(13px*var(--ts)));line-height:1.5}
+
+  /* ---------- pass 3 ---------- */
+  .app .import-summary{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
+  .app .import-summary>div{padding:14px 12px;border-radius:14px;font-size:max(12px,calc(12px*var(--ts)));line-height:1.3}
+  .app .import-summary b{font-size:max(24px,calc(24px*var(--ts)));margin-bottom:6px}
+  .app .form-panel>.btn,.app :is(.panel,.form-panel) div:not([class])>.btn:only-child{width:100%}
+  .app .content .actions:has(>.btn:nth-child(2)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app .content .actions:has(>.btn:nth-child(2))>.btn{width:100%;min-width:0;white-space:normal;text-align:center;line-height:1.2;padding:8px 12px}
+  .app .content .actions>.btn:last-child:nth-child(odd):not(:only-child){grid-column:1/-1}
+  .app .form-panel .actions+*{margin-top:20px}
 }
 @media (prefers-reduced-motion:reduce){.mobile-dock,.dd-scrim,.combo-menu.dd-sheet{transition:none;animation:none}}
 
