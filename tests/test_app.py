@@ -2412,3 +2412,11 @@ class MobileLayerTests(ApiCase):
         for part in ('.dd-sheet','.mobile-dock','.camp-table tr','.contacts-main tbody tr','.mobile-records'): self.assertIn(part,css,part)
         self.assertIn('m-kb',js);self.assertIn('dd-sheet',dd)
         self.assertIn('/mobile.css',self.request('/')[1].decode())
+
+
+class BrandLogoTests(ApiCase):
+    def test_the_real_verdant_logo_is_served_and_used(self):
+        status,body=self.request('/verdant.svg')[:2]
+        self.assertEqual(status,200);self.assertIn(b'<svg',body)
+        self.assertIn('/verdant.svg',self.request('/mobile.css')[1].decode())
+        self.assertIn('Verdant',self.request('/')[1].decode())

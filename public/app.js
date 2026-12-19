@@ -601,7 +601,7 @@ const phoneUI = (() => {
     const current = items.some(([k])=>k===active) ? active : 'more';
     const nav = make('nav','mobile-dock',[...items,['more','More']].map(([k,label]) =>
       '<button type="button" data-dock="'+k+'" '+(k===current?'aria-current="page"':'')+'>'+
-      (k==='more'?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>':icon(k==='conversations'?'message':k))+
+      (k==='more'?'<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" style="stroke-width:3.4"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01"/></svg></span>':icon(k==='conversations'?'message':k))+
       label+'</button>').join(''));
     nav.setAttribute('aria-label','Workspace navigation');
     nav.onclick = e => {

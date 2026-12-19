@@ -1,15 +1,12 @@
 /* Phone layer: a calmer top bar, roomy bottom dock, card layouts instead of tables, bottom-sheet pickers, motion.
    Loads after style.css; everything here is phone-only except the country switch at the end. */
 @media (max-width:820px){
-  :root{--dock:calc(78px + var(--safe));--gap:16px}
+  :root{--dock:calc(64px + var(--safe));--gap:16px;--bd:color-mix(in srgb,var(--ink) 24%,transparent)}
   html{-webkit-tap-highlight-color:transparent}
   body{-webkit-font-smoothing:antialiased}
   .dd-open body{overflow:hidden}
 
   /* ---------- motion ---------- */
-  .m-nav .app .content>*{animation:m-rise .34s cubic-bezier(.2,.7,.2,1) both}
-  .m-nav .app .content>*:nth-child(2){animation-delay:.05s}.m-nav .app .content>*:nth-child(3){animation-delay:.1s}.m-nav .app .content>*:nth-child(n+4){animation-delay:.14s}
-  @keyframes m-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   @keyframes m-fade{from{opacity:0}to{opacity:1}}
   @keyframes m-sheet{from{transform:translateY(100%)}to{transform:none}}
   .app :is(.btn,.tab,.chip-btn,.choice,.rail-item,.conv,.text-btn,.row-link){transition:transform .14s ease,background-color .14s ease,opacity .14s ease}
@@ -131,13 +128,6 @@
   .app .table-wrap:has(.mobile-records){overflow:visible}
 
   .app .rp-table td,.app .rp-table th{border:0!important;box-shadow:none!important;background:none!important}
-  .app .mobile-records tbody tr:has(>td[data-label=Status]){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:start}
-  .app .mobile-records tbody tr:has(>td[data-label=Status])>td{grid-column:1/-1;min-width:0}
-  .app .mobile-records tbody tr:has(>td[data-label=Status])>td.title-cell{grid-column:1;grid-row:1}
-  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]{grid-column:2;grid-row:1;justify-self:end}
-  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]::before{display:none}
-  .app .mobile-records tbody tr:has(>td[data-label=Status])>td.when-cell{display:flex;gap:6px;align-items:baseline;color:var(--muted);font-size:max(13px,calc(13px*var(--ts)))}
-  .app .mobile-records tbody tr:has(>td[data-label=Status])>td.when-cell::before{margin:0;text-transform:none;letter-spacing:0;font-size:inherit}
   .app .mobile-records tbody td:empty{display:none}
   /* campaign page header */
   .app .cd-head{display:flex;flex-direction:column;gap:16px;margin-bottom:20px}
@@ -198,8 +188,89 @@
   .app .sender-row b{flex:1 1 100%}
   .app .sender-row .hint{flex:1;margin:0}
   .app .sender-row .btn{min-height:44px}
+
+  /* =================== design pass 2: one system for buttons, tabs, cards =================== */
+  .app :focus:not(:focus-visible){outline:none}
+  /* buttons: every button looks like one (filled, or clearly outlined) and is at least 48px tall */
+  :is(.app,.modal-backdrop) .btn{min-height:48px;padding:0 20px;border-radius:14px;font-size:max(14px,calc(14px*var(--ts)));font-weight:650}
+  :is(.app,.modal-backdrop) .btn:not(.secondary):not(.soft):not(.danger){box-shadow:inset 0 1px 0 #fff3,0 6px 16px -8px color-mix(in srgb,var(--green) 80%,transparent)}
+  :is(.app,.modal-backdrop) :is(.btn.secondary,.btn.soft,.chip-btn,.mobile-filters,.rp-help){background:color-mix(in srgb,var(--ink) 7%,var(--white));border:1.5px solid var(--bd);color:var(--ink)}
+  :is(.app,.modal-backdrop) .btn.soft{color:var(--accent,var(--green))}
+  :is(.app,.modal-backdrop) .btn.danger{border:1.5px solid color-mix(in srgb,var(--red) 45%,transparent)}
+  :is(.app,.modal-backdrop) :is(.chip-btn,.mobile-filters){min-height:44px;padding:0 16px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+  :is(.app,.modal-backdrop) .heading .actions>.btn.secondary:only-child{flex:none;align-self:flex-start;min-height:44px;padding:0 18px}
+  :is(.app,.modal-backdrop) .text-btn{min-height:44px;padding:0 6px;display:inline-flex;align-items:center;gap:6px}
+  :is(.app,.modal-backdrop) .rp-help{width:32px;height:32px;border-radius:50%;padding:0}
+  :is(.app,.modal-backdrop) .search input,.app input[type=search]{min-height:50px}
+
+  /* tabs: scrolling pills, the selected one is filled so it is obvious where you are */
+  .app .tabs,.app .rp-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:2px 2px 6px;margin:0 0 14px;border:0!important;scrollbar-width:none}
+  .app .tabs::-webkit-scrollbar{display:none}
+  .app .tabs .tab,.app .rp-tabs .tab{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--bd);background:color-mix(in srgb,var(--ink) 5%,var(--white));color:var(--ink);display:inline-flex;align-items:center;gap:8px;position:relative;font-weight:600}
+  .app .tabs .tab.active,.app .rp-tabs .tab.active{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--green) 85%,transparent)}
+  .app .rp-tabs .tab.active::after{display:none}
+  .app .tab .conv-count{background:color-mix(in srgb,var(--ink) 14%,transparent);color:inherit;border-radius:999px;padding:2px 8px;font-size:max(11px,calc(11px*var(--ts)));line-height:1.4}
+  .app .tab.active .conv-count{background:#fff3}
+  .app .tabs:has([data-set-tab]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:6px;padding:5px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:18px}
+  .app .tabs:has([data-set-tab]) .tab{justify-content:center;border-color:transparent;background:transparent;padding:0 4px;white-space:normal;text-align:center;line-height:1.15;font-size:max(13px,calc(13px*var(--ts)));min-height:48px}
+  .app .rp-seg{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border:1.5px solid var(--bd);border-radius:16px;padding:4px;gap:4px;max-width:100%}
+  .app .rp-seg::-webkit-scrollbar{display:none}
+  .app .rp-seg button{flex:none;min-height:40px;padding:0 14px;border-radius:12px}
+
+  /* bottom bar: compact, centred, no dead space */
+  .mobile-dock{height:var(--dock);padding:6px 6px calc(4px + var(--safe));align-items:center}
+  .mobile-dock button{justify-content:center;gap:1px;padding:0;height:100%}
+  .mobile-dock button .icon{width:56px;height:30px}
+  .mobile-dock button .icon svg{width:22px;height:22px;stroke-width:1.7}
+  .mobile-dock .nav-badge{top:2px;left:calc(50% + 6px)}
+
+  /* sending-limit chip: one flat pill, no glass blob */
+  .topbar .lim-chip,.app .topbar:has(.switch) .lim-chip{min-height:44px;height:44px;padding:0 14px 0 6px;border-radius:999px;gap:8px;flex-direction:row;align-items:center;background:color-mix(in srgb,var(--lc) 13%,var(--white))!important;border:1.5px solid color-mix(in srgb,var(--lc) 50%,transparent)!important;box-shadow:none!important;transform:none!important}
+  .topbar .lim-chip::before{display:none}
+  .app .topbar .lim-disc,.app .topbar:has(.switch) .lim-disc{display:grid!important;width:30px;height:30px;background:color-mix(in srgb,var(--lc) 22%,transparent)!important;box-shadow:none}
+  .topbar .lim-chip .lim-n{flex-direction:row;align-items:baseline;gap:5px}
+  .topbar .lim-chip .lim-n b{font-size:max(17px,calc(17px*var(--ts)))}
+  .app .topbar .lim-chip .lim-n small,.app .topbar:has(.switch) .lim-n small{display:inline;font-size:max(12px,calc(12px*var(--ts)));opacity:1;color:var(--muted)}
+
+  /* campaign cards: title and score side by side, status line under the title, date last */
+  .app .camp-table tr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title score" "status score" "when when";gap:8px 16px;align-items:start}
+  .app .camp-table td.col-score{grid-area:score;align-self:center;justify-self:end}
+  .app .camp-table td.col-score:has(.sc-none){display:none}
+  .app .camp-table tr:has(.sc-none){grid-template-areas:"title title" "status status" "when when"}
+  .app .camp-table td:nth-child(2){grid-area:status;justify-self:stretch;max-width:none!important;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;align-self:start}
+  .app .camp-table td:nth-child(2) .hint{flex:1 1 150px;margin:0;font-size:max(13px,calc(13px*var(--ts)));line-height:1.4}
+  .app .camp-table td.when-cell{margin-top:4px}
+
+  /* report and message rows: person left, status always top right, reason under, details as labelled lines */
+  .app .mobile-records tbody tr:has(>td[data-label=Status]){display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td{grid-column:1/-1;order:3;min-width:0;display:flex;gap:10px;align-items:baseline;flex:none}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td.title-cell{grid-column:1;grid-row:1;order:0;display:flex;align-items:center;gap:12px}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]{display:contents}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]>*{order:1;grid-column:1/-1;justify-self:start;margin:0}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]>.badge:first-child{grid-column:2;grid-row:1;justify-self:end;order:0}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]>.hint{color:var(--muted);font-size:max(13px,calc(13px*var(--ts)))}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label]::before{flex:none;width:76px;margin:0;font-size:max(11px,calc(11px*var(--ts)))}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td[data-label=Status]::before{display:none}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td.title-cell::before{display:none}
+  .app .mobile-records tbody tr:has(>td[data-label=Status])>td.when-cell,.app .mobile-records tbody tr:has(>td[data-label=Status])>td.rp-when{color:var(--muted);font-size:max(13px,calc(13px*var(--ts)))}
+  .app .mobile-records tbody td:empty{display:none!important}
+  .app .rp-av{flex:none;width:40px;height:40px}
+  .app .rp-linkish{padding:0;min-height:0;text-align:left;line-height:1.4}
+
+  /* campaign page header: status + small Copy on one line, the main action full width underneath */
+  .app .cd-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .app .cd-acts .badge{margin-right:auto}
+  .app .cd-acts [data-cd=copy]{min-height:40px;padding:0 16px;border-radius:12px;font-size:max(13px,calc(13px*var(--ts)));font-weight:600}
+  .app .cd-acts [data-cd-report]{flex:1 0 100%}
+
+  /* getting-started card: icon and text share one baseline */
+  .app .step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 14px;align-items:start;padding:16px 0}
+  .app .step-num{width:32px;height:32px}
+  .app .step>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .app .step>div>button{min-height:32px;padding:0;display:flex;align-items:center;justify-content:flex-start;font-size:max(15px,calc(15px*var(--ts)));font-weight:650;text-align:left}
+  .app .step>div>p{margin:0;font-size:max(13px,calc(13px*var(--ts)));line-height:1.5}
 }
-@media (prefers-reduced-motion:reduce){.m-nav .app .content>*{animation:none!important}.mobile-dock,.dd-scrim,.combo-menu.dd-sheet{transition:none;animation:none}}
+@media (prefers-reduced-motion:reduce){.mobile-dock,.dd-scrim,.combo-menu.dd-sheet{transition:none;animation:none}}
 
 /* the "other countries" option as a real switch (all screen sizes) */
 .check input[name=intl]{appearance:none;-webkit-appearance:none;width:44px!important;height:26px!important;border-radius:999px;background:#c9d3cc;position:relative;flex:none;margin:1px 0 0;cursor:pointer;transition:background .2s}
@@ -208,3 +279,8 @@
 .check input[name=intl]:checked::after{transform:translateX(18px)}
 .check input[name=intl]:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.check input[name=intl],.check input[name=intl]::after{transition:none}}
+
+.logo{background:url(/verdant.svg) center/contain no-repeat;color:transparent;font-size:0;border-radius:0;width:calc(38px*var(--ts));height:calc(38px*var(--ts))}
+@media (max-width:820px){.topbar .brand .logo{width:44px;height:44px}}
+/* special themes keep their own letter-mark logo */
+:root[data-theme]:not([data-theme=light],[data-theme=dark]) .logo{color:#fff;font-size:calc(25px*var(--ts))}
