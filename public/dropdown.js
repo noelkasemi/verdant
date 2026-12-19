@@ -36,9 +36,33 @@ function keys(e,s,b){const isOpen=cur===s;
 function enhance(s){if(s._dd||s.multiple||s.size>1||s.hasAttribute('data-native'))return;
   const b=document.createElement('button');b.type='button';b.className='dd-btn';b.setAttribute('aria-haspopup','listbox');b.setAttribute('aria-expanded','false');b.innerHTML='<span></span>'+CHEV;
   s._dd=b;s.classList.add('dd-native');s.tabIndex=-1;s.after(b);paint(s);
-  b.onclick=()=>cur===s?close():open(s,b);b.onkeydown=e=>keys(e,s,b);s.addEventListener('change',()=>paint(s))}
+  b.onclick=()=>cur===s?close():open(s,b);b.onkeydown=e=>keys(e,s,b);s.addEventListener('change',repaint)}
 let queued=false;
-function sweep(){queued=false;document.querySelectorAll('select').forEach(s=>{enhance(s);paint(s)});if(cur&&!document.contains(btn))close()}
-new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sweep)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected','label'],characterData:true});
-sweep();
+function sweep(){
+  queued=false;
+  if(phoneUI.screen.matches)return;
+  document.querySelectorAll('select').forEach(s=>{enhance(s);paint(s)});
+  if(cur&&!document.contains(btn))close()
+}
+const observer=new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sweep)}});
+function adapt(){
+  // Native pickers on phones, including when rotating with an editor open.
+  if(phoneUI.screen.matches){
+    observer.disconnect();
+    close();
+    document.querySelectorAll('select.dd-native').forEach(s=>{
+      s._dd?.remove();
+      delete s._dd;
+      s.classList.remove('dd-native');
+      s.removeAttribute('tabindex');
+      s.removeEventListener('change',repaint);
+    });
+    return;
+  }
+  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected','label'],characterData:true});
+  sweep();
+}
+function repaint(e){paint(e.currentTarget)}
+phoneUI.screen.addEventListener('change',adapt);
+adapt();
 })();

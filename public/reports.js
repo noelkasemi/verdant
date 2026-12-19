@@ -43,7 +43,7 @@ function rpDelta(cur,prev,rate,bad){if(!rp.compare||prev==null||cur==null)return
 
 /* ---------- tooltip shared by every chart ---------- */
 let rpTipEl=null;
-function rpTip(html,x,y){if(!rpTipEl){rpTipEl=document.createElement('div');rpTipEl.className='rp-tip';rpTipEl.setAttribute('role','tooltip');document.body.append(rpTipEl)}if(html==null){rpTipEl.classList.remove('on');return}rpTipEl.innerHTML=html;rpTipEl.classList.add('on');const w=rpTipEl.offsetWidth,h=rpTipEl.offsetHeight;let l=x+16,t=y-h-12;if(l+w>innerWidth-8)l=x-w-16;if(l<8)l=8;if(t<8)t=y+18;rpTipEl.style.left=l+'px';rpTipEl.style.top=t+'px'}
+function rpTip(html,x,y){if(!rpTipEl){rpTipEl=document.createElement('div');rpTipEl.className='rp-tip';rpTipEl.setAttribute('role','tooltip');document.body.append(rpTipEl)}if(html==null){rpTipEl.classList.remove('on');return}rpTipEl.innerHTML=html;rpTipEl.classList.add('on');const w=rpTipEl.offsetWidth,h=rpTipEl.offsetHeight;let l=x+16,t=y-h-12;if(l+w>innerWidth-8)l=x-w-16;if(l<8)l=8;if(t<8)t=y+18;if(phoneUI.screen.matches)t=Math.max(8,Math.min(t,innerHeight-h-12));rpTipEl.style.left=l+'px';rpTipEl.style.top=t+'px'}
 const rpPink=x=>{try{return window.Pink&&Pink.isOn()?(Pink.tr(x)||x):x}catch{return x}};
 const rpTipHtml=t=>(t.dataset.tipTitle?`<div class="rp-tip-h">${esc(rpPink(t.dataset.tipTitle))}</div>`:'')+'<span>'+esc(rpPink(t.dataset.tip)).replace(/\n/g,'<br>')+'</span>';
 let rpPin=false;
@@ -56,6 +56,18 @@ document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('
 addEventListener('scroll',()=>{rpPin=false;rpTip(null)},{passive:true});
 /* a soft light follows the pointer across the glass cards */
 document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const t=e.target.closest&&e.target.closest('.rp-card,.rp-kpi,.rp-hero');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
+
+// Let a tap leave the values visible. Clear on the next touch or scroll.
+function dismissTouchChart(e){
+  if(!phoneUI.screen.matches || (e.type==='pointerdown' && e.target.closest('.rp-tip')))return;
+  const chart=$('.rp-chart:has(.rp-cross[visibility=visible],.rp-bar-r.dim)');
+  if(!chart)return;
+  chart.querySelectorAll('.rp-cross,.rp-hv').forEach(el=>el.setAttribute('visibility','hidden'));
+  chart.querySelectorAll('.rp-bar-r.dim').forEach(el=>el.classList.remove('dim'));
+  rpTip(null);
+}
+document.addEventListener('pointerdown',dismissTouchChart,true);
+addEventListener('scroll',dismissTouchChart,{passive:true});
 
 /* ---------- line chart ---------- */
 function rpSm(pts){if(pts.length<3)return pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');const n=pts.length,dx=[],m=[],t=[];for(let i=0;i<n-1;i++){dx[i]=pts[i+1][0]-pts[i][0];m[i]=(pts[i+1][1]-pts[i][1])/(dx[i]||1)}t[0]=m[0];t[n-1]=m[n-2];for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);for(let i=0;i<n-1;i++){const h=dx[i]/3;d+='C'+(pts[i][0]+h).toFixed(1)+' '+(pts[i][1]+t[i]*h).toFixed(1)+' '+(pts[i+1][0]-h).toFixed(1)+' '+(pts[i+1][1]-t[i+1]*h).toFixed(1)+' '+pts[i+1][0].toFixed(1)+' '+pts[i+1][1].toFixed(1)}return d}
@@ -82,7 +94,8 @@ function rpLine(el,cfg){
     const rows=cfg.series.map(s=>`<div class="rp-tip-row"><i class="${s.prev?'prev':''}" style="${s.prev?'border-color:':'background:'}var(--rp-${s.c})"></i><span>${esc(s.name)}</span><b>${(cfg.fmt||rpN)(s.vals[i])}</b></div>`).join('');
     rpTip(`<div class="rp-tip-h">${esc(cfg.tips?cfg.tips[i]:cfg.labels[i])}</div>${rows}`,e.clientX,e.clientY)};
   const hide=()=>{cross.setAttribute('visibility','hidden');hv.forEach(c=>c.setAttribute('visibility','hidden'));rpTip(null)};
-  const hit=svg.querySelector('.rp-hit');hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',hide);
+  const hit=svg.querySelector('.rp-hit');hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'||!phoneUI.screen.matches)hide()});
+  hit.addEventListener('pointercancel',hide);
 }
 
 /* ---------- stacked bar chart (money per day) ---------- */
@@ -101,7 +114,7 @@ function rpBars(el,cfg){
   const show=e=>{const b=e.target.closest('.rp-bhit');if(!b)return;const i=+b.dataset.i;dim(i);
     const rows=cfg.series.filter(s=>s.vals[i]).map(s=>`<div class="rp-tip-row"><i style="background:var(--rp-${s.c})"></i><span>${esc(s.name)}</span><b>${F(s.vals[i])}</b></div>`).join('');
     rpTip(`<div class="rp-tip-h">${esc(cfg.tips?cfg.tips[i]:cfg.labels[i])}</div>${rows||'<span>Nothing spent</span>'}${rows&&cfg.series.length>1?`<div class="rp-tip-row rp-tip-total"><span>Total</span><b>${F(tot[i])}</b></div>`:''}`,e.clientX,e.clientY)};
-  svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>{dim(null);rpTip(null)})}
+  svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'||!phoneUI.screen.matches){dim(null);rpTip(null)}})}
 
 /* ---------- loading ---------- */
 function rpQuery(o={}){const q=new URLSearchParams();if(rp.days==='custom'&&rp.from){q.set('from',rp.from);q.set('to',rp.to||rp.from)}else q.set('days',rp.days);if(rp.campaign)q.set('campaign',rp.campaign);if(rp.list)q.set('list',rp.list);if(rp.tests)q.set('tests','1');for(const[k,v]of Object.entries(o))if(v!==undefined&&v!=='')q.set(k,v);return q.toString()}

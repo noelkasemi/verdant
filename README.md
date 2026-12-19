@@ -47,6 +47,14 @@ Open `http://127.0.0.1:8787`. On the first visit you choose a workspace password
 
 Then open **Settings** and enter the credentials listed in [docs/NEW-PC-CHECKLIST.md](docs/NEW-PC-CHECKLIST.md). That checklist is also exactly what you need when you move the project to another computer.
 
+## On a phone
+
+The same web app switches layouts automatically. Home, Chats, Campaigns and Contacts are along the bottom. Tap **More** for Templates, Reports, Settings, usage and the tour. In Contacts, open **Contact tools** for exports, blocked numbers and import history. In either editor, use **Preview** to check the message and **Edit** to return to your place.
+
+The server still listens only on the host computer. On a phone, use an existing private, authenticated connection to that computer. The phone's own loopback address will not reach Verdant. Keep the dashboard private.
+
+For a mobile regression check, install Playwright for Node and Chrome, then run `node tests/mobile.cjs` with Python and the app requirements available. Set `PYTHON` to the Python executable if needed. This launches a temporary localhost workspace with sample data and no sending worker.
+
 ## Configuration
 
 Almost everything is configured inside the app (Settings page) and stored in the local database, not in files. Only two optional environment variables exist:

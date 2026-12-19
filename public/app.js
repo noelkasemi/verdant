@@ -216,22 +216,22 @@ function convShown(){const n=convCounts(),q=plainText(convQuery),qd=q.replace(/\
 function convTabsHtml(){const n=convCounts();return [['all','All chats',n.chats],['sent','Messaged by us',n.sent],['replies','Replies',n.replies]].map(([k,label,count])=>`<button type="button" class="tab ${convTab===k?'active':''}" data-conv-tab="${k}" role="tab" aria-selected="${convTab===k}">${label}<span class="conv-count">${count}</span></button>`).join('')}
 function convFilterHtml(){const n=convCounts(),sel=convFilterOk(n)?convFilter:'all',opt=(v,label)=>`<option value="${v}" ${sel===v?'selected':''}>${label}</option>`;if(convTab==='replies'){const rcamps=[...state.campaigns].filter(x=>n.rc.has(x.id)).sort((a,b)=>b.id-a.id);return opt('all',`All replies (${n.replies})`)+(rcamps.length?`<optgroup label="Campaigns">${rcamps.map(x=>opt('camp:'+x.id,`${esc(x.name)} (${n.rc.get(x.id)})`)).join('')}</optgroup>`:'')}const lists=listSorted().filter(l=>n.lc.has(l.id)),camps=[...state.campaigns].filter(x=>n.cc.has(x.id)).sort((a,b)=>b.id-a.id);return opt('all',`Everyone we messaged (${n.sent})`)+(lists.length?`<optgroup label="Lists">${lists.map(l=>opt('list:'+l.id,`${esc(l.name)} (${n.lc.get(l.id)})`)).join('')}</optgroup>`:'')+(camps.length?`<optgroup label="Campaigns">${camps.map(x=>opt('camp:'+x.id,`${esc(x.name)} (${n.cc.get(x.id)})`)).join('')}</optgroup>`:'')}
 function convListHtml(){const rows=convShown(),sentTab=convTab==='sent',repTab=convTab==='replies';if(!rows.length){const filtered=convQuery.trim()||((sentTab||repTab)&&convFilter!=='all');return `<div class="conv-empty">${icon('message')}<p>${filtered?'No one matches this search or campaign. Try another one, or clear the search.':repTab?'No replies yet. When someone answers one of your campaigns, they show up here with what they wrote.':sentTab?'Nobody yet. People show up here once you send them a campaign or reply to them.':'No messages yet. When a customer writes to your WhatsApp number, their message will appear here.'}</p></div>`}return rows.map(c=>{const rpl=repTab?replyOf(c):null,v=repTab?{last:rpl.at,text:rpl.text,dir:'in'}:sentTab?sentOf(c):{last:c.last,text:c.preview,dir:c.last_direction},st=sentTab&&v.dir==='campaign'&&c.sent_status?SENT_LABEL[c.sent_status]||'':'';return `<button class="conv ${c.phone===chatPhone?'active':''}" data-chat="${esc(c.phone)}"><span class="avatar">${esc((c.name||'?')[0].toUpperCase())}</span><span class="conv-main"><b><i class="sdot s-${c.status}" title="${STATUS_LABEL[c.status]}"></i>${esc(c.name)}</b><small>${esc((v.dir==='out'?'You: ':'')+v.text)}</small>${repTab?`<small>${icon('reply')} ${esc(campName(rpl.campaign))}</small>`:''}</span><span class="conv-meta">${shortTime(v.last)}${c.unread?`<i class="unread">${c.unread}</i>`:st?`<i class="conv-st st-${c.sent_status==='accepted'?'sent':c.sent_status}">${st}</i>`:''}</span></button>`}).join('')}
-function threadHeadHtml(){if(!chat)return '';const open=chat.window.open&&!chat.unsubscribed;return `<div><strong>${esc(chat.name)}</strong><small>${esc(chat.phone)}</small></div><div class="head-right">${badge(chat.status)}${chat.unsubscribed?'':`<span class="badge ${open?'':'amber'}">${esc(windowText(chat.window))}</span>`}${chat.status==='pending'&&chat.contact_id?'<button class="btn soft" type="button" data-chat-optin="1">Mark opted in</button>':''}</div>`}
+function threadHeadHtml(){if(!chat)return '';const open=chat.window.open&&!chat.unsubscribed;return `<button type="button" class="mobile-back" aria-label="Back to conversations">${icon("arrow")}</button><div><strong>${esc(chat.name)}</strong><small>${esc(chat.phone)}</small></div><div class="head-right">${badge(chat.status)}${chat.unsubscribed?'':`<span class="badge ${open?'':'amber'}">${esc(windowText(chat.window))}</span>`}${chat.status==='pending'&&chat.contact_id?'<button class="btn soft" type="button" data-chat-optin="1">Mark opted in</button>':''}</div>`}
 function threadMsgsHtml(){if(!chat)return '';let last='';return chat.messages.map(m=>{const k=dayKey(m.created),sep=k!==last?`<div class="chat-date">${esc(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Tirane',weekday:'short',day:'numeric',month:'long'}).format(new Date(m.created)))}</div>`:'';last=k;const out=m.direction==='out';return `${sep}<div class="bubble-row ${out?'out':'in'}"><div class="bubble ${out?'out':'in'}">${m.kind==='template'?'<span class="tpl">Campaign message</span>':''}<span>${esc(m.body)}</span><span class="chat-time">${clock(m.created)}${out?` · ${esc(ticks[m.status]||m.status)}`:''}</span>${m.error&&m.status==='failed'?`<span class="bubble-error">${esc(m.error)}</span>`:''}</div></div>`}).join('')}
 function composerNote(){if(!chat)return '';if(chat.unsubscribed)return 'This person asked to stop receiving messages, so you can’t reply.';if(!chat.window.open)return 'The 24-hour window is closed. WhatsApp only allows an approved template now. Send one from a campaign; once they reply, you can chat freely again.';return 'Free-form replies are allowed while the window is open.'}
 function conversationsPage(){return heading('Conversations','Replies from your customers, and everyone you have messaged. Answer while the 24-hour window is open.',`<button class="btn secondary" data-action="conv-readall" title="Clears the unread badges in Verdant only. Nothing is sent to WhatsApp or to your customers.">✓ Mark all as read</button><button class="btn secondary" data-action="conv-refresh">↻ Refresh</button>`)+`<div class="conv-layout panel"><aside class="conv-side"><div class="tabs conv-tabs" id="conv-tabs" role="tablist" aria-label="Conversations">${convTabsHtml()}</div><div class="conv-tools"><label class="conv-filter" id="conv-filter-wrap" ${convTab==='all'?'hidden':''}><select id="conv-filter" aria-label="Show people from">${convFilterHtml()}</select></label><div class="search conv-search">${icon('search')}<input id="conv-search" type="search" placeholder="Search name or phone…" value="${esc(convQuery)}" aria-label="Search conversations" autocomplete="off"></div></div><div class="conv-list" id="conv-list">${convListHtml()}</div></aside><section class="thread ${chat?'':'idle'}" id="thread">${chat?threadPaneHtml():`<div class="conv-empty">${icon('message')}<h3>Pick a conversation</h3><p>Choose a customer on the left to read the thread and reply.</p></div>`}</section></div>`}
 function threadPaneHtml(){const ok=chat.window.open&&!chat.unsubscribed;return `<header class="thread-head" id="thread-head">${threadHeadHtml()}</header><div class="thread-msgs" id="thread-msgs">${threadMsgsHtml()}</div><form class="composer" id="composer"><div class="composer-note ${ok?'':'closed'}" id="composer-note">${esc(composerNote())}</div><div class="composer-row"><textarea id="reply-text" rows="2" maxlength="4096" placeholder="${ok?'Write a reply…':'Replies are disabled'}" ${ok?'':'disabled'}>${esc(replyText)}</textarea><button class="btn" id="reply-send" type="submit" ${ok?'':'disabled'}>Send</button></div></form>`}
 function paintConvTools(){const t=$('#conv-tabs');if(t)t.innerHTML=convTabsHtml();const sel=$('#conv-filter');if(sel){const h=convFilterHtml();if(sel.dataset.sig!==h){sel.innerHTML=h;sel.dataset.sig=h}}const w=$('#conv-filter-wrap');if(w)w.hidden=convTab==='all'}
 function bindConvTools(){const t=$('#conv-tabs');if(!t)return;t.onclick=e=>{const b=e.target.closest('[data-conv-tab]');if(!b||b.dataset.convTab===convTab)return;if(convTab==='replies'||b.dataset.convTab==='replies')convFilter='all';convTab=b.dataset.convTab;try{localStorage.setItem('verdant_convtab',convTab)}catch{}paintConvTools();paintConversations();$('#conv-list').scrollTop=0};const sel=$('#conv-filter');if(sel){sel.dataset.sig=sel.innerHTML;sel.onchange=()=>{convFilter=sel.value;paintConversations();$('#conv-list').scrollTop=0}}const q=$('#conv-search');if(q)q.oninput=()=>{convQuery=q.value;paintConversations();$('#conv-list').scrollTop=0}}
-function paintConversations(keepScroll=true){paintConvTools();const list=$('#conv-list');if(list)list.innerHTML=convListHtml();bindChatLinks();if(!chat)return;const pane=$('#thread');if(!pane)return;if(!$('#thread-head')){pane.classList.remove('idle');pane.innerHTML=threadPaneHtml();bindComposer();bindHeadActions();const m=$('#thread-msgs');m.scrollTop=m.scrollHeight;return}$('#thread-head').innerHTML=threadHeadHtml();bindHeadActions();const m=$('#thread-msgs'),atBottom=m.scrollHeight-m.scrollTop-m.clientHeight<60;m.innerHTML=threadMsgsHtml();if(!keepScroll||atBottom)m.scrollTop=m.scrollHeight;const ok=chat.window.open&&!chat.unsubscribed,t=$('#reply-text');t.disabled=!ok;$('#reply-send').disabled=!ok;t.placeholder=ok?'Write a reply…':'Replies are disabled';const n=$('#composer-note');n.textContent=composerNote();n.classList.toggle('closed',!ok)}
-async function loadConversations(){try{const r=await api('conversations');convs=r.conversations;state.unread=r.unread;state.senders=r.senders||state.senders;updateSwitcher();if(chatPhone){chat=await api('thread?phone='+encodeURIComponent(chatPhone));if(chat.messages.length&&convs.find(c=>c.phone===chatPhone)?.unread&&document.visibilityState==='visible'){await api('conversations/read',{phone:chatPhone});const c=convs.find(c=>c.phone===chatPhone);state.unread=Math.max(0,state.unread-c.unread);c.unread=0}}if(page==='conversations'){paintConversations();updateBadge()}}catch(e){if(page==='conversations')toast(e.message)}}
-async function openChat(phone){chatPhone=phone;replyText='';chat=null;if(page==='conversations'){const pane=$('#thread');if(pane){pane.innerHTML='';delete pane.dataset.x}}await loadConversations();$('#reply-text')?.focus()}
-function updateBadge(){const b=document.querySelector('[data-nav="conversations"]');if(!b)return;let el=b.querySelector('.nav-badge');if(state.unread){if(!el){el=document.createElement('span');el.className='nav-badge';b.append(el)}el.textContent=state.unread>99?'99+':state.unread}else el?.remove()}
+function paintConversations(keepScroll=true){paintConvTools();const list=$('#conv-list');if(list)list.innerHTML=convListHtml();bindChatLinks();if(!chat)return;const pane=$('#thread');if(!pane)return;if(!$('#thread-head')){pane.classList.remove('idle');pane.innerHTML=threadPaneHtml();bindComposer();bindHeadActions();phoneUI.thread();const m=$('#thread-msgs');m.scrollTop=m.scrollHeight;return}$('#thread-head').innerHTML=threadHeadHtml();bindHeadActions();const m=$('#thread-msgs'),atBottom=m.scrollHeight-m.scrollTop-m.clientHeight<60;m.innerHTML=threadMsgsHtml();if(!keepScroll||atBottom)m.scrollTop=m.scrollHeight;const ok=chat.window.open&&!chat.unsubscribed,t=$('#reply-text');t.disabled=!ok;$('#reply-send').disabled=!ok;t.placeholder=ok?'Write a reply…':'Replies are disabled';const n=$('#composer-note');n.textContent=composerNote();n.classList.toggle('closed',!ok)}
+async function loadConversations(){try{const r=await api('conversations');convs=r.conversations;state.unread=r.unread;state.senders=r.senders||state.senders;updateSwitcher();if(chatPhone){const requested=chatPhone,source=sender;const result=await api('thread?phone='+encodeURIComponent(requested));if(chatPhone!==requested||sender!==source)return;chat=result;if(chat.messages.length&&convs.find(c=>c.phone===chatPhone)?.unread&&document.visibilityState==='visible'){await api('conversations/read',{phone:chatPhone});const c=convs.find(c=>c.phone===chatPhone);state.unread=Math.max(0,state.unread-c.unread);c.unread=0}}if(page==='conversations'){paintConversations();updateBadge()}}catch(e){if(page==='conversations')toast(e.message)}}
+async function openChat(phone){replyText=phoneUI.screen.matches?phoneUI.enter(phone):'';chatPhone=phone;chat=null;if(page==='conversations'){const pane=$('#thread');if(pane){pane.innerHTML='';delete pane.dataset.x}}await loadConversations();if(!phoneUI.screen.matches)$('#reply-text')?.focus()}
+function updateBadge(){const b=document.querySelector('[data-nav="conversations"]');if(!b)return;let el=b.querySelector('.nav-badge');if(state.unread){if(!el){el=document.createElement('span');el.className='nav-badge';b.append(el)}el.textContent=state.unread>99?'99+':state.unread}else el?.remove();phoneUI.badgeCount()}
 function bindHeadActions(){const b=document.querySelector('[data-chat-optin]');if(b)b.onclick=()=>changeStatus({id:chat.contact_id,name:chat.name,phone:chat.phone,status:chat.status},'opted_in',loadConversations)}
 function bindChatLinks(){document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat))}
 async function sendReply(){const t=$('#reply-text'),text=t.value.trim();if(!text)return;const btn=$('#reply-send');btn.disabled=true;try{await api('conversations/reply',{phone:chatPhone,text});t.value='';replyText='';await loadConversations()}catch(e){toast(e.message);await loadConversations()}finally{if($('#reply-send'))$('#reply-send').disabled=!(chat&&chat.window.open&&!chat.unsubscribed)}}
 function bindComposer(){const f=$('#composer');if(!f)return;f.onsubmit=e=>{e.preventDefault();sendReply()};const t=$('#reply-text');t.oninput=()=>replyText=t.value;t.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();sendReply()}}}
-function render(){const views={dashboard,conversations:conversationsPage,campaigns,contacts,import:importer,imports:importHistory,blocked:()=>typeof blockedPage==='function'?blockedPage():dashboard(),builder,templates:templatesPage,tplnew:tplEditor,reports,settings};$('#app').innerHTML=shell((views[page]||dashboard)());bind();if(page==='reports'&&typeof rpMount==='function')rpMount()}
+function render(){const views={dashboard,conversations:conversationsPage,campaigns,contacts,import:importer,imports:importHistory,blocked:()=>typeof blockedPage==='function'?blockedPage():dashboard(),builder,templates:templatesPage,tplnew:tplEditor,reports,settings};$('#app').innerHTML=shell((views[page]||dashboard)());bind();if(page==='reports'&&typeof rpMount==='function')rpMount();phoneUI.mount()}
 function download(filename,rows){const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/^[=+@\-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const nf=n=>new Intl.NumberFormat('en-US').format(Math.round(n||0));
 const money=n=>'$'+(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -239,7 +239,7 @@ function usageCard(){if(!usage)return '<div class="usage-card muted-card">Loadin
 function paintUsage(){const el=document.querySelector('.usage-card');if(!el)return;el.outerHTML=usageCard();document.querySelector('.usage-card[data-action]')?.addEventListener('click',usageModal)}
 async function loadUsage(){try{usage=await api('usage');paintUsage()}catch{}}
 function usageModal(){if(!usage)return;const u=usage,L=u.local,row=(n,v,c)=>`<tr><td>${n}</td><td class="num">${v}</td><td class="num">${c}</td></tr>`;const meta=u.source==='meta';const days=(u.daily||[]).slice(-14),max=Math.max(1,...days.map(d=>d.service+d.paid));modal('Usage this month',`<p class="hint">${meta?'Figures come from Meta and can lag by about a day.':'Meta’s usage figures are not available right now, so these are estimated from what Verdant sent.'}${u.meta_error?` <i>(${esc(u.meta_error)})</i>`:''}</p><table class="usage-table"><thead><tr><th>Type</th><th class="num">Messages</th><th class="num">Cost</th></tr></thead><tbody>${meta?row('Marketing templates (paid)',nf(u.marketing.volume),money(u.marketing.cost))+row('Utility templates',nf(u.utility.volume),money(u.utility.cost))+row('Authentication',nf(u.authentication.volume),money(u.authentication.cost))+(u.other.volume?row('Other',nf(u.other.volume),money(u.other.cost)):'')+row('Service messages (free allowance)',`${nf(u.service.volume)} of ${nf(u.limit)}`,money(u.service.cost))+`<tr class="total"><td>Total billed</td><td></td><td class="num">${money(u.total_cost)}</td></tr>`:row('Templates delivered (paid)',nf(L.templates_delivered),'n/a')+row('Templates still in transit',nf(L.templates_in_transit),'n/a')+row('Free text and replies sent',`${nf(u.service_used)} of ${nf(u.limit)}`,'free')}</tbody></table><p class="hint">Free allowance left this month: <b>${nf(u.service_left)}</b> of ${nf(u.limit)} service messages for this number. Customer messages to you ( ${nf(L.incoming)} this month ) are never charged. Marketing templates are charged per delivered message and don’t use the free allowance.</p>${days.length?`<div class="usage-chart" aria-label="Messages per day">${days.map(d=>`<div title="${d.date}: ${d.service} service, ${d.paid} paid"><i style="height:${Math.max(3,(d.service+d.paid)/max*60)}px"></i><small>${d.date.slice(8)}</small></div>`).join('')}</div>`:''}`)}
-function modal(title,body,button,callback,opts={}){const el=document.createElement('div');el.className='modal-backdrop';el.innerHTML=`<div class="modal${opts.cls?' '+opts.cls:''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body}<div class="actions"><button class="btn secondary" id="modal-close">${esc(opts.close||'Close')}</button>${button?`<button class="btn${opts.danger?' danger':''}" id="modal-confirm">${esc(button)}</button>`:''}</div></div>`;document.body.append(el);const previous=document.activeElement;const close=()=>{el.remove();previous?.focus()};const closeBtn=el.querySelector('#modal-close');closeBtn.onclick=close;const confirm=el.querySelector('#modal-confirm');if(confirm)confirm.onclick=async()=>{confirm.disabled=true;try{await callback();close()}catch(e){toast(e.message);confirm.disabled=false}};el.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Tab'){const controls=[...el.querySelectorAll('button,input,select,textarea')];if(e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus()}}});if(opts.dismiss)el.addEventListener('mousedown',e=>{if(e.target===el)close()});closeBtn.focus()}
+function modal(title,body,button,callback,opts={}){const el=document.createElement('div');el.className='modal-backdrop';el.innerHTML=`<div class="modal${opts.cls?' '+opts.cls:''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${body}<div class="actions"><button class="btn secondary" id="modal-close">${esc(opts.close||'Close')}</button>${button?`<button class="btn${opts.danger?' danger':''}" id="modal-confirm">${esc(button)}</button>`:''}</div></div>`;document.body.append(el);const previous=document.activeElement;const close=()=>{el.remove();previous?.focus()};const closeBtn=el.querySelector('#modal-close');closeBtn.onclick=close;const confirm=el.querySelector('#modal-confirm');if(confirm)confirm.onclick=async()=>{confirm.disabled=true;try{await callback();close()}catch(e){toast(e.message);confirm.disabled=false}};el.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Tab'){const controls=[...el.querySelectorAll('button,input,select,textarea')];if(e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus()}}});if(opts.dismiss)el.addEventListener('mousedown',e=>{if(e.target===el)close()});if(phoneUI.screen.matches){el.querySelector('.modal').tabIndex=-1;el.querySelector('.modal').focus({preventScroll:true})}else closeBtn.focus()}
 function captureDraft(){const form=$('#campaign-form');if(!form)return;const f=Object.fromEntries(new FormData(form));draft.params??={};for(const [k,v] of Object.entries(f)){if(k.startsWith('p.')){setPath(draft.params,k.slice(2),v);delete f[k]}}Object.assign(draft,f);if(f.template?.includes('|'))[draft.template,draft.language]=f.template.split('|')}
 async function readFile(file){if(!file)return;if(file.size>5_000_000)return toast('Choose a file smaller than 5 MB.');const consent=$('#consent')?.checked;const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));importPayload={filename:file.name,data:btoa(binary),consent:!!consent};importResult=null;render()}
 const localInput=iso=>{if(!iso)return '';const d=new Date(iso),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -257,13 +257,13 @@ document.querySelectorAll('[data-starter]').forEach(b=>b.onclick=()=>{const t=st
 document.querySelectorAll('[data-preview]').forEach(r=>{r.onclick=e=>{if(e.target.closest('[data-template]'))return;showTemplate(+r.dataset.preview)};r.onkeydown=e=>{if(e.key==='Enter'&&e.target===r)showTemplate(+r.dataset.preview)}});
 document.querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>{const t=remoteTemplates[+b.dataset.template];draft={...draft,editing:undefined,editStatus:undefined,editWhen:undefined,name:t.name,template:t.name,language:t.language,body:t.body,params:{}};go('builder')});
 document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{const [id,to]=b.dataset.status.split('|'),c=state.contacts.find(x=>x.id===+id);changeStatus(c,to)});
-document.querySelectorAll('[data-open-camp]').forEach(b=>{b.onclick=e=>{if(b.tagName==='TR'&&e.target.closest('button'))return;openCampaign(+b.dataset.openCamp)};if(b.tagName==='TR')b.onkeydown=e=>{if(e.key==='Enter'&&e.target===b)openCampaign(+b.dataset.openCamp)}});
+document.querySelectorAll('[data-open-camp]').forEach(b=>{b.onclick=e=>{if(b.tagName==='TR'&&e.target.closest(phoneUI.screen.matches?'button,.sc':'button'))return;openCampaign(+b.dataset.openCamp)};if(b.tagName==='TR')b.onkeydown=e=>{if(e.key==='Enter'&&e.target===b)openCampaign(+b.dataset.openCamp)}});
 if(campView!==null)campaignBind();
 document.querySelectorAll('[data-edit-campaign]').forEach(b=>b.onclick=()=>editCampaign(+b.dataset.editCampaign));document.querySelectorAll('[data-retry-campaign]').forEach(b=>b.onclick=()=>retryCampaign(+b.dataset.retryCampaign));document.querySelectorAll('[data-cancel-campaign]').forEach(b=>b.onclick=()=>cancelCampaign(+b.dataset.cancelCampaign));document.querySelectorAll('[data-delete-campaign]').forEach(b=>b.onclick=()=>deleteCampaign(+b.dataset.deleteCampaign));
 $('#file')?.addEventListener('change',e=>readFile(e.target.files[0]));const dz=$('#dropzone');if(dz){dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();readFile(e.dataTransfer.files[0])}}
 if($('#import-combo'))bindCombo($('#import-combo'),{empty:'Optional. Leave empty to import without adding anyone to a list.',verb:'Everyone will be added to',onChange:v=>{importList=v;document.querySelectorAll('.imp-lists').forEach(td=>{td.textContent=[td.dataset.own,v.trim()].filter(Boolean).join(', ')||'None'})}});
 $('#consent')?.addEventListener('change',e=>{if(importPayload)importPayload.consent=e.target.checked;importResult=null;$('#import-result').innerHTML=''});
-$('#preview-import')?.addEventListener('click',async e=>{e.target.disabled=true;try{importPayload.consent=$('#consent').checked;importResult=await api('import/preview',importPayload);importUpdate=new Set();render()}catch(err){toast(err.message);e.target.disabled=false}});
+$('#preview-import')?.addEventListener('click',async e=>{e.target.disabled=true;try{importPayload.consent=$('#consent').checked;importResult=await api('import/preview',importPayload);importUpdate=new Set();render();if(phoneUI.screen.matches)$('#import-result')?.scrollIntoView({block:'start'})}catch(err){toast(err.message);e.target.disabled=false}});
 $('#commit-import')?.addEventListener('click',async e=>{e.target.disabled=true;try{const r=await api('import',{...importPayload,list:importList,update:[...importUpdate]});await refresh();importPayload=null;importResult=null;importList='';importUpdate=new Set();go('contacts');if(r.lists?.length===1){const l=state.lists.find(x=>x.name===r.lists[0]);if(l){listView=l.id;render()}}toast(`${r.imported} contacts imported${r.updated?`, ${r.updated} updated`:''}. ${r.skipped} duplicates skipped.`)}catch(err){toast(err.message);e.target.disabled=false}});
 const dupSync=()=>{const n=importUpdate.size,c=$('#dup-count'),b=$('#commit-import');if(c)c.textContent=n?n+' selected to update':'None selected, all will be skipped';if(b){$('#commit-label').textContent=importLabel();b.disabled=!importResult.contacts.length&&!n}};
 document.querySelectorAll('[data-dup-row]').forEach(b=>b.addEventListener('change',()=>{const r=+b.dataset.dupRow;if(b.checked)importUpdate.add(r);else importUpdate.delete(r);dupSync()}));
@@ -276,7 +276,7 @@ $('#sender-form')?.addEventListener('submit',async e=>{e.preventDefault();try{co
 $('#settings-form')?.addEventListener('submit',async e=>{e.preventDefault();try{await api('settings',Object.fromEntries(new FormData(e.target)));await refresh();render();toast('Connection settings saved')}catch(err){toast(err.message)}});
 if(page==='contacts'){$('[data-contact-more]')?.addEventListener('click',()=>{contactShow+=CONTACT_STEP;const y=window.scrollY;render();window.scrollTo(0,y)});const rail=$('#lists-rail');if(rail){rail.addEventListener('click',e=>{const b=e.target.closest('[data-list-view]');if(b)pickList(b.dataset.listView,e.detail===0)});rail.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const items=[...rail.querySelectorAll('.rail-item')],i=items.indexOf(document.activeElement);if(i<0)return;e.preventDefault();items[Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowDown'?1:-1)))].focus()});$('#list-search')?.addEventListener('input',e=>{listQuery=e.target.value;$('#rail-list').innerHTML=railItems()});$('#list-sort')?.addEventListener('change',e=>{listSort=e.target.value;try{localStorage.setItem('verdant_list_sort',listSort)}catch{}$('#rail-list').innerHTML=railItems()})}revealActive();document.querySelectorAll('[data-sel]').forEach(b=>b.onchange=()=>{const id=+b.dataset.sel;if(b.checked)selected.add(id);else selected.delete(id);paintSelection()});$('[data-sel-all]')?.addEventListener('change',e=>{for(const c of contactRows()){if(e.target.checked)selected.add(c.id);else selected.delete(c.id)}paintSelection()});paintSelection()}
 if(page==='tplnew')bindTplEditor();if(page==='builder'){bindSendFile();ensureCatalog()}
-if(page==='conversations'){bindChatLinks();bindConvTools();bindComposer();bindHeadActions();const m=$('#thread-msgs');if(m)m.scrollTop=m.scrollHeight}}
+if(page==='conversations'){bindChatLinks();bindConvTools();bindComposer();bindHeadActions();phoneUI.thread();const m=$('#thread-msgs');if(m)m.scrollTop=m.scrollHeight}}
 const plainText=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const comboHtml=(name,value='',id='')=>`<div class="combo-wrap"><div class="combo"><input class="combo-input" ${id?`id="${id}"`:''} name="${name}" value="${esc(value)}" placeholder="Search your lists or type a new name" autocomplete="off" maxlength="60" role="combobox" aria-autocomplete="list" aria-expanded="false"><button type="button" class="combo-toggle" tabindex="-1" aria-label="Show your lists">${icon('chevron')}</button><div class="combo-menu" role="listbox" hidden></div></div><div class="hint combo-hint"></div></div>`;
 function bindCombo(wrap,opts={}){const root=wrap.querySelector('.combo'),input=wrap.querySelector('.combo-input'),menu=wrap.querySelector('.combo-menu'),hint=wrap.querySelector('.combo-hint');let items=[],active=-1,typed=false,open=false;
@@ -284,7 +284,7 @@ const exact=()=>state.lists.find(l=>plainText(l.name)===plainText(input.value));
 const paintHint=()=>{const v=input.value.trim(),l=exact();hint.textContent=!v?(opts.empty||'Choose one of your lists or type a new name.'):l?`${opts.verb||'Adding to'} “${l.name}”, which has ${l.people} ${l.people===1?'person':'people'} now.`:`A new list “${v}” will be created.`};
 const build=()=>{const q=typed?plainText(input.value):'',v=input.value.trim();items=state.lists.filter(l=>!q||plainText(l.name).includes(q)).map(l=>({list:l}));if(v&&!exact())items.push({create:v});active=Math.min(Math.max(active,-1),items.length-1);
 menu.innerHTML=items.length?items.map((x,i)=>x.list?`<div class="combo-opt ${i===active?'on':''}" role="option" data-i="${i}" aria-selected="${plainText(x.list.name)===plainText(input.value)}"><span class="lname">${esc(x.list.name)}</span>${plainText(x.list.name)===plainText(input.value)?icon('check'):`<small>${x.list.people}</small>`}</div>`:`<div class="combo-opt new ${i===active?'on':''}" role="option" data-i="${i}">${icon('plus')}<span>Create “<b class="lname">${esc(x.create)}</b>”</span></div>`).join(''):`<div class="combo-empty">${state.lists.length?'No lists match. Keep typing to create a new one.':'You have no lists yet. Type a name to create your first one.'}</div>`};
-const place=()=>{const r=root.getBoundingClientRect(),below=innerHeight-r.bottom-14,above=r.top-14,h=Math.min(260,menu.scrollHeight+14),up=below<h&&above>below;menu.style.left=r.left+'px';menu.style.width=r.width+'px';menu.style.maxHeight=Math.max(120,Math.min(220,up?above:below))+'px';menu.style.top=up?'auto':(r.bottom+6)+'px';menu.style.bottom=up?(innerHeight-r.top+6)+'px':'auto'};
+const place=()=>{if(phoneUI.screen.matches)return;const r=root.getBoundingClientRect(),below=innerHeight-r.bottom-14,above=r.top-14,h=Math.min(260,menu.scrollHeight+14),up=below<h&&above>below;menu.style.left=r.left+'px';menu.style.width=r.width+'px';menu.style.maxHeight=Math.max(120,Math.min(220,up?above:below))+'px';menu.style.top=up?'auto':(r.bottom+6)+'px';menu.style.bottom=up?(innerHeight-r.top+6)+'px':'auto'};
 const show=()=>{open=true;build();menu.hidden=false;input.setAttribute('aria-expanded','true');place();addEventListener('scroll',place,true);addEventListener('resize',place)};
 const hide=()=>{open=false;menu.hidden=true;input.setAttribute('aria-expanded','false');removeEventListener('scroll',place,true);removeEventListener('resize',place)};
 const set=v=>{input.value=v;typed=false;paintHint();opts.onChange?.(v)};
@@ -540,6 +540,278 @@ function catalogPanel(){const s=state.settings,n=+s.catalog_count||0,imp=s.catal
 
 async function boot(){try{const session=await api('session');if(!session.authenticated){$('#app').innerHTML=`<div class="login"><section class="login-art">${brand()}<h1>Good messages.<br>Great connections.</h1><p>Your own space to bring customers closer. Plan thoughtful WhatsApp campaigns, beautifully and simply.</p></section><section class="login-form"><div class="login-box"><div class="eyebrow" style="color:#80966e">YOUR LOCAL WORKSPACE</div><h1 style="margin-top:18px">${session.setup?'Make yourself at home.':'Welcome back.'}</h1><p>${session.setup?'Choose a password to protect your contacts and campaigns.':'Sign in to your personal WhatsApp workspace.'}</p><form id="login-form">${field('Workspace password','password','','password',session.setup?'Use at least 12 characters. This password stays on your computer.':'Enter the password you chose for this workspace.')}<button class="btn">${session.setup?'Create my workspace':'Open workspace'} ${icon('arrow')}</button><div class="error-text" id="login-error"></div></form><p class="hint">No subscription. No team setup. Just your business.</p></div></section></div>`;$('#login-form').onsubmit=async e=>{e.preventDefault();try{await api('login',{password:new FormData(e.target).get('password')});await refresh();render();loadUsage();if(!usageTimer)usageTimer=setInterval(loadUsage,300000)}catch(err){$('#login-error').textContent=err.message}}}else{await refresh();if(sender!=='main'&&!state.senders.some(x=>x.id===sender)){sender='main';await refresh()}render();loadUsage();if(!usageTimer)usageTimer=setInterval(loadUsage,300000)}}catch(e){$('#app').textContent='Unable to reach the local server. Restart the app and refresh.'}}
 boot();
-setInterval(async()=>{if(['dashboard','campaigns'].includes(page)&&$('.app')&&!$('.modal-backdrop')&&!$('#search')?.matches(':focus')){try{await refresh();render()}catch{}}},15000);
-setInterval(()=>{if(page==='conversations'&&$('.app')&&!$('.modal-backdrop'))loadConversations()},5000);
-setInterval(async()=>{if(page!=='conversations'&&$('.app')){try{const r=await api('conversations?light=1');state.unread=r.unread;state.senders=r.senders||state.senders;updateBadge();updateSwitcher()}catch{}}},10000);
+setInterval(async()=>{if(['dashboard','campaigns'].includes(page)&&$('.app')&&!$('.modal-backdrop')&&!$('.mobile-sheet')&&(!phoneUI.screen.matches||!document.hidden)&&!$('#search')?.matches(':focus')){try{await refresh();render()}catch{}}},15000);
+setInterval(()=>{if(page==='conversations'&&$('.app')&&!$('.modal-backdrop')&&(!phoneUI.screen.matches||!document.hidden))loadConversations()},5000);
+setInterval(async()=>{if(page!=='conversations'&&$('.app')&&(!phoneUI.screen.matches||!document.hidden)){try{const r=await api('conversations?light=1');state.unread=r.unread;state.senders=r.senders||state.senders;updateBadge();updateSwitcher()}catch{}}},10000);
+
+// Phone navigation uses the same views, form controls and actions as the desktop.
+const phoneUI = (() => {
+  const screen = matchMedia('(max-width:820px), (pointer:coarse) and (max-width:960px) and (max-height:540px)');
+  const drafts = new Map();
+  let inboxY = 0, filtersOpen = false;
+  const make = (tag, cls, html) => {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.innerHTML = html;
+    return el;
+  };
+
+  function more() {
+    const sidebar = $('.sidebar');
+    const sheet = make('dialog','mobile-sheet','<header><h2>Workspace</h2><button type="button">Close</button></header>');
+    sheet.setAttribute('aria-label','Workspace');
+    $('.app').append(sheet);
+    sheet.append(sidebar);
+    const status = $('.topbar .badge').cloneNode(true);
+    status.onclick = () => go('settings');
+    sidebar.querySelector('.account').after(status);
+    function dismiss() {
+      status.remove();
+      sheet.close();
+      $('.app').prepend(sidebar);
+      sheet.remove();
+    }
+    sheet.addEventListener('cancel', e => {e.preventDefault(); dismiss()});
+    sheet.addEventListener('click', e => {
+      if (e.target === sheet || e.target.closest('button')) dismiss();
+    }, true);
+    sheet.showModal();
+  }
+
+  function dock() {
+    const active = $('.sidebar .active')?.dataset.nav;
+    const items = [['dashboard','Home'],['conversations','Chats'],['campaigns','Campaigns'],['contacts','Contacts']];
+    const current = items.some(([k])=>k===active) ? active : 'more';
+    const nav = make('nav','mobile-dock',[...items,['more','More']].map(([k,label]) =>
+      '<button type="button" data-dock="'+k+'" '+(k===current?'aria-current="page"':'')+'>'+
+      (k==='more'?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>':icon(k==='conversations'?'message':k))+
+      label+'</button>').join(''));
+    nav.setAttribute('aria-label','Workspace navigation');
+    nav.onclick = e => {
+      const target = e.target.closest('button')?.dataset.dock;
+      if (target === 'more') more();
+      else if (target) go(target);
+    };
+    $('.app').append(nav);
+    badgeCount();
+  }
+
+  function badgeCount() {
+    const b = $('[data-dock=conversations]');
+    if (!b) return;
+    b.querySelector('.nav-badge')?.remove();
+    const count = $('.sidebar .nav-badge');
+    if (count) b.append(count.cloneNode(true));
+  }
+
+  function editor() {
+    const panel = $('.form-grid');
+    const tabs = make('div','mobile-editor','<button type="button" aria-pressed="true">Edit</button><button type="button" aria-pressed="false">Preview</button>');
+    let position = 0;
+    panel.before(tabs);
+    tabs.onclick = e => {
+      if (!e.target.matches('button[aria-pressed=false]')) return;
+      const preview = e.target === tabs.lastElementChild;
+      if (preview) position = scrollY;
+      tabs.firstElementChild.setAttribute('aria-pressed',!preview);
+      tabs.lastElementChild.setAttribute('aria-pressed',preview);
+      panel.classList.toggle('show-preview',preview);
+      window.scrollTo(0,preview ? 0 : position);
+    };
+  }
+
+  function contactsTools() {
+    const header = $('.heading'), actions = header.querySelector('.actions');
+    const details = make('details','mobile-tools','<summary>Contact tools</summary>');
+    header.after(details);
+    const extra = make('div','actions','');
+    details.append(extra, $('.metrics'), $('.legend'));
+    extra.append(...actions.querySelectorAll('[data-action=export],[data-nav=blocked],[data-nav=imports]'));
+    details.addEventListener('toggle',()=>{if(details.open) details.scrollIntoView({block:'nearest'})});
+  }
+
+  function settingsLinks() {
+    const nav = make('div','mobile-links','');
+    for (const [name,el] of [['Text size',$('#text-size-panel')],['Sending numbers',$('#sender-form')?.parentElement],['Catalogue',$('#settings-form')?.nextElementSibling]]) {
+      if (!el) continue;
+      const btn = make('button','chip-btn',name);
+      btn.onclick = () => el.scrollIntoView({block:'start'});
+      nav.append(btn);
+    }
+    $('.heading').after(nav);
+  }
+
+  function mount() {
+    if (!screen.matches || !$('.app') || $('.mobile-dock')) return;
+    $('.app').dataset.page = page;
+    if (page==='import' && !importPayload) $('#dropzone strong').textContent='Choose a contact list';
+    const title = {dashboard:'Dashboard',contacts:'Contacts',templates:'Templates',settings:'Settings',import:'Import contacts',tplnew:'New template',builder:draft.editing?'Edit campaign':'New campaign'}[page];
+    if (title && $('.heading h1')) {
+      const heading = $('.heading h1');
+      heading.dataset.original = heading.textContent;
+      heading.textContent = title;
+    }
+    if (page==='builder') {
+      const note=$('#campaign-form [name=next_run]').closest('.two-col').nextElementSibling;
+      note.dataset.original=note.textContent;
+      note.textContent='Schedules use Europe/Tirane time. Keep Verdant running. If a send is more than 15 minutes late, reschedule it from Campaigns. Repeating campaigns skip missed dates.';
+    }
+    $('.topbar').prepend($('.sidebar .brand').cloneNode(true));
+    dock();
+    if (page==='contacts') contactsTools();
+    if (page==='settings') settingsLinks();
+    if ($('.phone-wrap')) editor();
+    if (page!=='reports') filtersOpen=false;
+    decorate($('.app'));
+    viewport();
+  }
+
+  function unmount() {
+    $('.mobile-sheet header button')?.click();
+    const details = $('.mobile-tools');
+    if (details) {
+      $('.heading .actions').prepend(...details.querySelector('.actions').children);
+      details.replaceWith(details.querySelector('.metrics'),details.querySelector('.legend'));
+    }
+    const h = $('.heading h1[data-original]');
+    if (h) h.textContent=h.dataset.original;
+    const note=$('#campaign-form .hint[data-original]');
+    if (note) note.textContent=note.dataset.original;
+    if ($('#dropzone') && !importPayload) $('#dropzone strong').textContent='Drop your contact list here';
+    isolateThread(false);
+    document.querySelectorAll('.mobile-editor,.mobile-links,.mobile-dock,.topbar .brand,.mobile-filters').forEach(e=>e.remove());
+    $('.show-preview')?.classList.remove('show-preview');
+    if ($('.app')) delete $('.app').dataset.page;
+    document.documentElement.classList.remove('mobile-typing');
+    if (history.state?.verdantChat) history.replaceState(null,'');
+    document.documentElement.style.removeProperty('--visible-height');
+    document.documentElement.style.removeProperty('--visible-top');
+  }
+
+  // Derive field labels from the actual headers, including optional report columns.
+  function labelRows(table) {
+    if (!table?.tHead || table.matches('.camp-table,.contacts-main table')) return;
+    const labels = [...table.tHead.rows[0].cells].map(th=>th.textContent.replace(/[▲▼]/g,'').trim());
+    table.classList.add('mobile-records');
+    for (const body of table.tBodies) {
+      for (const row of body.rows) {
+        for (const cell of row.cells) {
+          const label = labels[cell.cellIndex];
+          if (label) cell.dataset.label = label;
+        }
+      }
+    }
+  }
+
+  function decorate(root) {
+    root.querySelectorAll('table').forEach(labelRows);
+    const bar = root.matches('.rp-bar') ? root : root.querySelector('.rp-bar');
+    if (bar && !bar.querySelector('.mobile-filters')) {
+      const label = [rp.campaign&&'Campaign',rp.list&&'List',rp.tests&&'Tests'].filter(Boolean);
+      const toggle = make('button','mobile-filters','Filters'+(label.length?' · '+label.join(', '):'')+icon('chevron'));
+      bar.insertBefore(toggle,bar.querySelector('.rp-filters'));
+      const paint = () => toggle.setAttribute('aria-expanded',filtersOpen);
+      toggle.onclick = () => {filtersOpen=!filtersOpen; paint()};
+      paint();
+    }
+    // Keep the active item in sight after a tab strip is rebuilt.
+    const strips = root.matches('.tabs,.rp-seg') ? [root] : root.querySelectorAll('.tabs,.rp-seg');
+    for (const strip of strips) {
+      const item=strip.querySelector('.active,.on');
+      if (item && strip.scrollWidth>strip.clientWidth) {
+        strip.scrollLeft += item.getBoundingClientRect().left-strip.getBoundingClientRect().left-(strip.clientWidth-item.offsetWidth)/2;
+      }
+    }
+  }
+
+  // Reports, import results and modals can redraw without a new app shell.
+  const observer = new MutationObserver(changes => {
+    for (const change of changes) {
+      if (change.target.id==='lim-rows') {labelRows(change.target.closest('table')); continue}
+      for (const node of change.addedNodes) {
+        if (node.nodeType===1 && node.isConnected && node.matches('.table-wrap,.rp-card,.rp-body,.rp-tabs,.rp-bar,.modal-backdrop,.rp-g2,.rp-g3')) decorate(node);
+      }
+    }
+  });
+
+  function remember() {
+    if (chatPhone) {
+      const key = sender+'|'+chatPhone;
+      if (replyText) drafts.set(key,replyText);
+      else drafts.delete(key);
+    }
+  }
+
+  function enter(phone) {
+    inboxY = scrollY;
+    remember();
+    return drafts.get(sender+'|'+phone)||'';
+  }
+
+  function isolateThread(open) {
+    document.querySelectorAll('.conv-side,.mobile-dock,.topbar,.content>.heading,.app>.sidebar').forEach(el=>el.inert=open);
+  }
+
+  function leave() {
+    if (page!=='conversations' || !chatPhone) return;
+    remember();
+    const previous = chatPhone;
+    chatPhone=''; chat=null; replyText='';
+    const pane = $('#thread');
+    isolateThread(false);
+    pane.replaceChildren();
+    pane.classList.add('idle');
+    paintConversations();
+    const row = [...document.querySelectorAll('[data-chat]')].find(el=>el.dataset.chat===previous);
+    row?.focus({preventScroll:true});
+    window.scrollTo(0,inboxY);
+  }
+
+  function thread() {
+    if (!screen.matches || !chat || !$('#thread-head')) return;
+    if (!history.state?.verdantChat) history.pushState({verdantChat:true},'');
+    viewport();
+    isolateThread(true);
+    const pane=$('#thread');
+    pane.tabIndex=-1;
+    pane.focus({preventScroll:true});
+    const m=$('#thread-msgs');
+    m.scrollTop=m.scrollHeight;
+  }
+  addEventListener('popstate',()=>{if(screen.matches && !history.state?.verdantChat) leave()});
+  document.addEventListener('click',e=>{
+    if (e.target.closest('.mobile-back')) {
+      if (history.state?.verdantChat) history.back();
+      else leave();
+    }
+  });
+
+  function viewport() {
+    const vv=window.visualViewport;
+    if (!screen.matches || !vv || vv.scale>1.05) return;
+    const html=document.documentElement;
+    const msgs=$('#thread-msgs');
+    if (html.style.getPropertyValue('--visible-height')===vv.height+'px' && html.style.getPropertyValue('--visible-top')===vv.offsetTop+'px') return;
+    const latest=msgs && msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight<64;
+    html.style.setProperty('--visible-height',vv.height+'px');
+    html.style.setProperty('--visible-top',vv.offsetTop+'px');
+    html.classList.toggle('mobile-typing',innerHeight-vv.height>120);
+    if (latest) msgs.scrollTop=msgs.scrollHeight;
+  }
+
+  function sync() {
+    if (screen.matches) {
+      mount();
+      observer.observe(document.body,{childList:true,subtree:true});
+      thread();
+    } else {
+      observer.disconnect();
+      unmount();
+    }
+  }
+  window.visualViewport?.addEventListener('resize',viewport);
+  window.visualViewport?.addEventListener('scroll',viewport);
+  screen.addEventListener('change',sync);
+  if (screen.matches) sync();
+  return {screen,mount,thread,enter,badgeCount};
+})();
