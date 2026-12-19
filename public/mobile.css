@@ -345,6 +345,62 @@
   .dd-sheet .combo-opt{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .dd-sheet .combo-opt.on{background:color-mix(in srgb,var(--green) 16%,transparent);font-weight:650}
   .dd-sheet .combo-opt b{color:var(--muted);font-weight:500;margin-left:auto}
+
+  /* round 6 */
+  /* the glass sheen of the tab row was drawn at viewport width, so it ended mid-row */
+  .app .rp-tabs::before,.app .rp-tabs::after{display:none!important}
+  /* limit pill fills its grid cell, content centred */
+  .topbar .lim-chip,.app .topbar:has(.switch) .lim-chip{justify-self:stretch;width:100%;max-width:none;justify-content:center}
+  /* sending-as chevron sits on the right, centred on the whole button */
+  .topbar .switch .dd-btn{position:static}
+  .topbar .switch .dd-btn svg{position:absolute;right:16px;top:50%;margin-top:-9px;width:18px;height:18px;opacity:.8}
+  /* campaign cards: title (+score), failures as a quiet line, status bottom-left, date bottom-right */
+  .app .camp-table td:nth-child(2){display:contents}
+  .app .camp-table td:nth-child(2) .badge{order:3;flex:none}
+  .app .camp-table td .hint[data-n]{order:2;flex:1 1 100%;margin:-4px 0 0}
+  .app .camp-table td .hint[data-n]::before{content:"⚠ " attr(data-n) " didn't arrive";color:var(--muted);font-weight:500}
+  .app .camp-table td.when-cell{margin-left:auto}
+  .app .camp-table tr{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 12px}
+  /* contacts: the name line leaves room for the status badge; the small lines use the full row width */
+  .contacts-main tbody tr{position:relative}
+  .contacts-main td.title-cell{grid-area:1/2/2/4!important;padding-right:96px!important}
+  .contacts-main td.title-cell small{margin-right:-96px}
+  .contacts-main td:has(>.badge){position:absolute;top:14px;right:16px;white-space:nowrap;width:max-content}
+  .contacts-main td .badge{white-space:nowrap}
+  .app .rp-root .rp-help,.app .rp-root .rp-card-h .rp-help,:is(.app,.modal-backdrop) .rp-help{width:24px!important;height:24px!important;min-width:0!important;min-height:0!important;font-size:max(13px,calc(13px*var(--ts)))!important;margin-left:8px}
+  .app .rp-root .rp-card-h .rp-help::before{width:24px!important;height:24px!important}
+  .rp-tip{max-width:min(250px,calc(100vw - 32px))!important;padding:8px 10px!important;font-size:max(12px,calc(12px*var(--ts)))!important;border-radius:14px!important}
+  /* the four status tabs in contacts share the row instead of scrolling off */
+  .app .contacts-main .tabs,.app .content>.tabs:has([data-filter]){display:grid;grid-template-columns:repeat(4,auto);gap:6px;overflow:visible}
+  .app .tabs:has([data-filter]) .tab{padding:0 8px;min-width:0;white-space:nowrap;justify-content:center}
+  /* templates */
+  .app .tpl-row{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:16px}
+  .app .tpl-row td{display:block!important;padding:0!important;border:0!important;width:auto!important;max-width:none!important}
+  .app .tpl-row td::before{display:none!important}
+  .app .tpl-row td:nth-child(1){flex:1 1 100%;font-weight:650;overflow-wrap:anywhere}
+  .app .tpl-row td:nth-child(2),.app .tpl-row td:nth-child(3){color:var(--muted);font-size:max(13px,calc(13px*var(--ts)))}
+  .app .tpl-row td:nth-child(3)::before{display:inline!important;content:"· "}
+  .app .tpl-row td:nth-child(4){margin-left:auto}
+  .app .tpl-row td:nth-child(5){flex:1 1 100%;display:flex!important;align-items:center;gap:12px;margin-top:6px;padding-top:12px!important;border-top:1px solid var(--line)!important}
+  /* contact tools reads as a real button */
+  .app .mobile-tools>summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border:1.5px solid var(--bd);border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,var(--white));font-weight:650;font-size:max(16px,calc(16px*var(--ts)));list-style:none;cursor:pointer;color:var(--ink)}
+  .app .mobile-tools>summary::-webkit-details-marker{display:none}
+  .app .mobile-tools>summary::before{content:"Export · imports · totals";order:2;margin-left:auto;font-weight:400;font-size:max(12px,calc(12px*var(--ts)));color:var(--muted)}
+  .app .mobile-tools>summary::after{content:"";order:3;width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .2s}
+  .app .mobile-tools[open]>summary::after{transform:rotate(180deg)}
+  .app .mobile-tools[open]>summary{margin-bottom:12px}
+  /* lists filter says what it is */
+  .app .lists-toggle{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:12px;row-gap:0;align-items:center;min-height:60px;padding:8px 14px 8px 16px;border:1.5px solid var(--bd);border-radius:14px}
+  .app .lists-toggle::before{content:"";grid-row:1/3;grid-column:1;width:22px;height:22px;background:var(--green);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E") center/contain no-repeat}
+  .app .lists-toggle .lt-label{grid-column:2;grid-row:1;font-size:0;letter-spacing:0;text-transform:none}
+  .app .lists-toggle .lt-label::before{content:"Showing list";font-size:max(12px,calc(12px*var(--ts)));font-weight:500;color:var(--muted)}
+  .app .lists-toggle b{grid-column:2;grid-row:2;font-size:max(17px,calc(17px*var(--ts)));font-weight:700}
+  .app .lists-toggle small{grid-column:3;grid-row:1/3;font-size:max(13px,calc(13px*var(--ts)));padding:4px 10px}
+  .app .lists-toggle small::after{content:" people"}
+  .app .lists-toggle .icon{grid-column:4;grid-row:1/3;width:20px;height:20px}
+  /* info buttons: small, not a big ring */
+  :is(.app,.modal-backdrop) .rp-help{width:24px;height:24px;font-size:max(13px,calc(13px*var(--ts)))}
+  .app .rp-root .rp-card-h .rp-help::before{width:24px;height:24px}
 }
 @media (prefers-reduced-motion:reduce){.mobile-dock,.dd-scrim,.combo-menu.dd-sheet{transition:none;animation:none}}
 
@@ -367,3 +423,6 @@
 :root[data-theme=dark] .badge.amber{background:rgba(245,192,74,.2);color:#f5c04a}
 :root[data-theme=dark] .badge.red{background:rgba(240,120,100,.2);color:#f19482}
 :root[data-theme=dark] tr.row-pending{background:rgba(245,192,74,.07)}
+
+/* limit pill content is centred on every screen size */
+.lim-chip{justify-content:center}
